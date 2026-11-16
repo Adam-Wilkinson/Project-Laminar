@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Laminar.Contracts.Base;
 using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Contracts.Scripting;
 using Laminar.Contracts.Scripting.NodeWrapping;
@@ -12,6 +13,7 @@ using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Scripting;
 using Laminar.Implementation.Scripting.NodeWrapping;
+using Laminar.Implementation.Storage.FileExplorer.Notifications;
 using Laminar.Implementation.Storage.PersistentData;
 using Laminar.Implementation.Workspaces.PluginLoading;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,17 +25,22 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
     private readonly IServiceProvider _serviceProvider;
     private readonly IFileSystemGraph _fileSystemGraph;
     private readonly IDataOnDisk<IPersistentDictionary> _persistentData;
+    private readonly IExceptionHandler _exceptionHandler;
+
+    private bool _isDisposed;
     
     public Workspace(
         FileSystemPath workspaceFilePath,
         IFileSystemGraph graph,
         IFileSystem fileSystem,
         IPersistentDataManager persistentDataManager,
-        IServiceProvider serviceProvider,
-        IUserActionManager userActionManager)
+        IExceptionHandler exceptionHandler,
+        IUserActionManager userActionManager,
+        IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
         _fileSystemGraph = graph;
+        _exceptionHandler = exceptionHandler;
         ActionScope = userActionManager.GetScope(Random.Shared.Next().ToString());
         if (workspaceFilePath.Parent is not { } rootFolderPath) 
             throw new InvalidOperationException("Workspace file does not have a parent");
@@ -46,8 +53,15 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         _persistentData = persistentDataManager.GetDataOnDisk<IPersistentDictionary>(workspaceFilePath,
                 new JsonPersistentDataTranscoder(null!));
         
-        RootFolder = graph.Roots.CreateRootFolder(rootFolderPath,
+        RootFolder = graph.CreateRootFolder(rootFolderPath,
             _persistentData.Data["FileSystemState"].GetOrCreateCollection<IPersistentDictionary>());
+        RootFolder.Deleted += RootFolderOnDeleted;
+        _ = RunBackgroundStartup();
+    }
+
+    private void RootFolderOnDeleted(object? sender, EventArgs e)
+    {
+        Dispose();
     }
 
     public required string Name { get; set => SetField(ref field, value); }
@@ -73,7 +87,53 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
 
     public void Dispose()
     {
+        if (_isDisposed) return;
+        _isDisposed = true;
+        RootFolder.Deleted -= RootFolderOnDeleted;
+        _fileSystemGraph.ReleaseRootFolder(RootFolder.Path);
         _persistentData.Dispose();
-        _fileSystemGraph.Roots.RemoveRootAt(RootFolder.Path, false);
+    }
+    
+    private async Task RunBackgroundStartup()
+    {
+        foreach (var pluginData in _persistentData.Data["required-plugins"].GetOrCreateCollection<IPersistentList>())
+        {
+            try
+            {
+                await InstallPluginFromData(pluginData);
+            }
+            catch (Exception ex)
+            {
+                await _exceptionHandler.OnExceptionAsync(ex);
+            }
+        }
+    }
+
+    private async Task InstallPluginFromData(IPersistentDataPoint requiredPlugin)
+    {
+        var pluginInfo = requiredPlugin.GetOrCreateCollection<IPersistentDictionary>();
+        if (!pluginInfo["id"].GetValue<string>().TryGetResult(out var pluginId, out var idError))
+        {
+            await _exceptionHandler.OnExceptionAsync(new Exception("Unable to get plugin id", idError));
+            return;
+        }
+        
+        if (!pluginInfo["version"].GetValue<SemanticVersion>().TryGetResult(out var version, out var versionError))
+        {
+            await _exceptionHandler.OnExceptionAsync(new Exception("Unable to get plugin version", versionError));
+            return;
+        }
+        
+        var versionedPluginId = new VersionedPluginId(pluginId.Value, version.Value); 
+        bool loadedPlugin;
+        using (var _ = RootFolder.NotificationManager.AddNotification(new LoadingRequiredPluginNotification(versionedPluginId)))
+        {
+            loadedPlugin = await PluginManager.EnsurePluginInstalled(versionedPluginId);
+        }
+        
+        if (!loadedPlugin)
+        {
+            RootFolder.NotificationManager.AddNotification(new PluginNotFoundNotification(versionedPluginId));
+        }
     }
 }

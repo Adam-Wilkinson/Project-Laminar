@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.DataManagement;
 using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Implementation.Storage.FileExplorer.Graph;
@@ -13,13 +12,33 @@ internal sealed class FileSystemGraph(
     IEncodableDataFactory dataFactory) : IFileSystemGraph, IDisposable
 {
     private static MutationToken _token = null!;
-    private readonly FileSystemRoots _roots = new(_token, repository, itemFactory);
+    private readonly Dictionary<FileSystemPath, IFileSystemRootFolder> _rootFolders = [];
+    
+    public IFileSystemRootFolder CreateRootFolder(FileSystemPath path, IPersistentDictionary? data = null)
+    {
+        if (_rootFolders.ContainsKey(path))
+        {
+            throw new InvalidOperationException("Root folder already registered");
+        }
+        
+        data ??= dataFactory.GetEncodableData<IPersistentDictionary>();
+        var newRoot = itemFactory.CreateRootFolder(path, data);
+        _rootFolders.Add(path, newRoot);
+        repository.Add(_token, newRoot);
+        return newRoot;
+    }
 
-    public IFileSystemRoots Roots => _roots;
+    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveRootFolderBehaviors behaviors = RemoveRootFolderBehaviors.None)
+    {
+        if (!_rootFolders.Remove(folderPath, out var rootFolder))
+        {
+            return false;
+        }
 
-    public IFileSystemRootFolder RecyclingBin => field ??= 
-        _roots.CreateDetachedRoot(DataLocations.LocalDataFolder.ChildPath("Recycling Bin"), 
-            dataFactory.GetEncodableData<IPersistentDictionary>());
+        ToMutable(rootFolder).OnRemoved(_token, behaviors);
+        repository.Remove(_token, rootFolder);
+        return true;
+    }
 
     public void Move(IFileSystemItem item, IFileSystemFolder newParent, int newIndex)
     {
@@ -149,6 +168,16 @@ internal sealed class FileSystemGraph(
         return mutable;
     }
     
+    private static IMutableFileSystemRootFolder ToMutable(IFileSystemRootFolder? folder)
+    {
+        if (folder is not IMutableFileSystemRootFolder mutable)
+        {
+            throw new InvalidOperationException("The storage graph can only change mutable storage items");
+        }
+
+        return mutable;
+    }
+    
     internal class MutationToken
     {
         static MutationToken()
@@ -163,10 +192,9 @@ internal sealed class FileSystemGraph(
 
     public void Dispose()
     {
-        Roots.RemoveRootAt(RecyclingBin.Path, false);
-        while (Roots.Count > 0)
+        while (_rootFolders.Count > 0)
         {
-            Roots.RemoveRootAt(Roots[0].Path, false);
+            ReleaseRootFolder(_rootFolders.First().Key);
         }
     }
 }

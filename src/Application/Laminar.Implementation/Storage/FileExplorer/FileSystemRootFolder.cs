@@ -1,4 +1,5 @@
 using Laminar.Contracts.Base;
+using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.FileExplorer.Synchronization;
 using Laminar.Contracts.Storage.IO;
@@ -38,7 +39,6 @@ internal class FileSystemRootFolder : FileSystemFolder, IMutableFileSystemRootFo
         _persistentDataOnDisk = persistentDataManager.GetDataOnDisk(path.ChildPath(InfoFileName), new JsonPersistentDataTranscoder(null!), persistentData);
         _currentMonitor = monitor.StartMonitoring(this, [ _persistentDataOnDisk.Location ]);
         _exceptionHandler = exceptionHandler;
-        _ = RunBackgroundStartup();
         
         Refresh();
     }
@@ -61,61 +61,18 @@ internal class FileSystemRootFolder : FileSystemFolder, IMutableFileSystemRootFo
         OnPropertyChanged(nameof(Path));
     }
 
-    public void OnRemoved(FileSystemGraph.MutationToken _, bool cleanupInfoFiles)
+    public void OnRemoved(FileSystemGraph.MutationToken _, RemoveRootFolderBehaviors behaviors)
     {
         if (_isDisposed) return;
         _isDisposed = true;
         _currentMonitor.Dispose();
         _persistentDataOnDisk.Dispose();
         
-        if (cleanupInfoFiles)
+        if (behaviors.HasFlag(RemoveRootFolderBehaviors.DeletePersistentData))
         {
             _fileSystem.Delete(_persistentDataOnDisk.Location);
         }
         
         OnDeleted();
-    }
-
-    private async Task RunBackgroundStartup()
-    {
-        foreach (var pluginData in PersistentStorage["required-plugins"].GetOrCreateCollection<IPersistentList>())
-        {
-            try
-            {
-                await InstallPluginFromData(pluginData);
-            }
-            catch (Exception ex)
-            {
-                await _exceptionHandler.OnExceptionAsync(ex);
-            }
-        }
-    }
-
-    private async Task InstallPluginFromData(IPersistentDataPoint requiredPlugin)
-    {
-        var pluginInfo = requiredPlugin.GetOrCreateCollection<IPersistentDictionary>();
-        if (!pluginInfo["id"].GetValue<string>().TryGetResult(out var pluginId, out var idError))
-        {
-            await _exceptionHandler.OnExceptionAsync(new Exception("Unable to get plugin id", idError));
-            return;
-        }
-        
-        if (!pluginInfo["version"].GetValue<SemanticVersion>().TryGetResult(out var version, out var versionError))
-        {
-            await _exceptionHandler.OnExceptionAsync(new Exception("Unable to get plugin version", versionError));
-            return;
-        }
-        
-        var versionedPluginId = new VersionedPluginId(pluginId.Value, version.Value); 
-        bool loadedPlugin;
-        using (var _ = NotificationManager.AddNotification(new LoadingRequiredPluginNotification(versionedPluginId)))
-        {
-            loadedPlugin = await Workspace.PluginManager.EnsurePluginInstalled(versionedPluginId);
-        }
-        
-        if (!loadedPlugin)
-        {
-            NotificationManager.AddNotification(new PluginNotFoundNotification(versionedPluginId));
-        }
     }
 }

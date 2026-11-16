@@ -13,14 +13,12 @@ public interface IFileSystemGraph
     /// <summary>
     /// The root folders of the graph, each of which represents a distinct file tree
     /// </summary>
-    public IFileSystemRoots Roots { get; }
+    // public IFileSystemRoots Roots { get; }
 
-    /// <summary>
-    /// <para>A recycling bin exposed separately from the <see cref="Roots"/> collection</para>
-    /// <para>NOTE: The graph operations don't move items here themselves; delete is a destructive operation. To use the recycling bin, use move operations. </para>
-    /// </summary>
-    public IFileSystemRootFolder RecyclingBin { get; }
+    public IFileSystemRootFolder CreateRootFolder(FileSystemPath path, IPersistentDictionary? data = null);
 
+    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveRootFolderBehaviors behaviors = RemoveRootFolderBehaviors.None);
+    
     /// <summary>
     /// Moves an item from one place within the tree to another
     /// </summary>

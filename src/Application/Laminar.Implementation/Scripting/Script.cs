@@ -6,7 +6,6 @@ using Laminar.Contracts.Scripting.Execution;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Contracts.Workspaces;
 using Laminar.Contracts.Workspaces.PluginLoading;
-using Laminar.Domain.Observables.Collections;
 using Laminar.Domain.Observables.Value;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Scripting.UserActions;

@@ -23,8 +23,4 @@ public interface IFileBrowser
     public Task<UserActionResult> Rename(IFileSystemItem itemToRename, string newName);
     
     public bool OpenInSystemFileBrowser(IFileSystemItem item);
-    
-    // Task<UserActionResult> RemoveRootFolder(FileSystemPath rootFolderPath);
-    
-    // Task<UserActionResult> AddRootFolder(FileSystemPath newRootFolderPath);
 }

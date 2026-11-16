@@ -6,12 +6,6 @@ public class StorageActionSimplifier(FileBrowserActionDependencies dependencies)
 {
     public IUserActionSimplification Simplify(IUserAction first, IUserAction second) => (first, second) switch
     {
-        (AddRootFolderAction addRootFolderFirst, RemoveRootFolderAction removeRootFolderSecond) 
-            when addRootFolderFirst.RootFolderPath == removeRootFolderSecond.RootFolderPath => IUserActionSimplification.Undoes(),
-        
-        (RemoveRootFolderAction removeRootFolderFirst, AddRootFolderAction addRootFolderSecond)
-            when addRootFolderSecond.RootFolderPath == removeRootFolderFirst.RootFolderPath => IUserActionSimplification.Undoes(),
-        
         (DeleteStorageItemAction deleteFirst, AddStorageItemAction addSecond) => DeleteThenAdd(deleteFirst, addSecond),
         
         (AddStorageItemAction addFirst, DeleteStorageItemAction deleteSecond)

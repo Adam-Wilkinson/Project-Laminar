@@ -18,15 +18,16 @@ internal sealed class WorkspaceManager(
     IServiceProvider serviceProvider) 
     : IWorkspaceManager, IDisposable
 {
-    private const string WorkspaceFileName = "laminar.workspace";
+    private const string WorkspaceFileName = ".laminar.workspace";
     private static readonly FileSystemPath DefaultWorkspace = DataLocations.RoamingDataFolder.ChildPath("Default").ChildPath(WorkspaceFileName);
 
     private readonly IPersistentValue<List<FileSystemPath>> _workspaces = dataManager
         .GetDataStore(DataStoreKey.PersistentData)
         ["Workspaces"].GetValueOrInitialize<List<FileSystemPath>>([DefaultWorkspace]);
     
-    public IReadOnlyObservableList<IWorkspace> Workspaces 
-        => field ??= _workspaces.ToObservableList().ObservableMap(CreateWorkspaceFromPath);
+    private IDisposable? _workspacesSubscription; 
+
+    public IReadOnlyObservableList<IWorkspace> Workspaces => field ??= CreateWorkspaces();
 
     public Task<UserActionResult> AddWorkspace(FileSystemPath workspacePath)
         => userActionManager.GetScope(IFileBrowser.ActionScopeKey).ExecuteAction(new CreateWorkspaceAction(_workspaces, workspacePath));
@@ -43,14 +44,25 @@ internal sealed class WorkspaceManager(
 
     public void Dispose()
     {
-        foreach (var workspace in Workspaces)
-            workspace.PluginManager.InstalledPlugins.Changed -= PluginManagerOnPluginChanged;
+        _workspacesSubscription?.Dispose();
+    }
+    
+    private IReadOnlyObservableList<IWorkspace> CreateWorkspaces()
+    {
+        var workspaces = _workspaces.ToObservableList()
+            .ObservableMap(IWorkspace (x) => ActivatorUtilities.CreateInstance<Workspace>(serviceProvider, x));
+        _workspacesSubscription = workspaces.SubscribeForEach(OnWorkspaceAdded, OnWorkspaceRemoved);
+        return workspaces;
     }
 
-    private IWorkspace CreateWorkspaceFromPath(FileSystemPath workspacePath)
+    private void OnWorkspaceAdded(IWorkspace workspace)
     {
-        var newWorkspace = ActivatorUtilities.CreateInstance<Workspace>(serviceProvider, workspacePath);
-        newWorkspace.PluginManager.InstalledPlugins.Changed += PluginManagerOnPluginChanged;
-        return newWorkspace;
+        workspace.PluginManager.InstalledPlugins.Changed += PluginManagerOnPluginChanged;
+    }
+
+    private void OnWorkspaceRemoved(IWorkspace workspace)
+    {
+        workspace.PluginManager.InstalledPlugins.Changed -= PluginManagerOnPluginChanged;
+        (workspace as IDisposable)?.Dispose();
     }
 }
