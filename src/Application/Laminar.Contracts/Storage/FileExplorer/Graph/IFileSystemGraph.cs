@@ -10,14 +10,9 @@ namespace Laminar.Contracts.Storage.FileExplorer.Graph;
 /// </summary>
 public interface IFileSystemGraph
 {
-    /// <summary>
-    /// The root folders of the graph, each of which represents a distinct file tree
-    /// </summary>
-    // public IFileSystemRoots Roots { get; }
-
-    public IFileSystemRootFolder CreateRootFolder(FileSystemPath path, IPersistentDictionary? data = null);
-
-    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveRootFolderBehaviors behaviors = RemoveRootFolderBehaviors.None);
+    public IFileSystemFolder CreateRootFolder(IFileSystemFolderDefinition definition);
+    
+    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveFolderBehaviors behaviors = RemoveFolderBehaviors.None);
     
     /// <summary>
     /// Moves an item from one place within the tree to another

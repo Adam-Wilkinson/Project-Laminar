@@ -10,16 +10,17 @@ namespace Laminar.Implementation.Storage.FileExplorer.UserActions;
 internal readonly struct MoveStorageItemAction(
      IFileSystemItem item, 
      IFileSystemFolder destinationFolder,
-     int? targetIndex,
-     FileBrowserActionDependencies dependencies)
+     int? targetIndex)
      : IUserAction
 {
     public IFileSystemItem Target => item;
     
-    public Task<IUserActionExecutionOutcome> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
-        if (item is IFileSystemRootFolder)
-            return Task.FromResult(IUserActionExecutionOutcome.Error(new CannotMoveRootFolderException(item.UserFriendlyName)));
+        if (context.TryGetRegisteredDependencies<FileBrowserActionDependencies>() is not { } dependencies)
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(FileBrowserActionDependencies), this)));
+        }
         
         if (item.ParentFolder is not { } oldFolder) 
             return Task.FromResult(IUserActionExecutionOutcome.Error(new InvalidOperationException("Cannot move storage item without parent")));
@@ -39,9 +40,9 @@ internal readonly struct MoveStorageItemAction(
                 Exception = new DestinationContainsItemOfThatNameException(destinationFolder.UserFriendlyName, item.UserFriendlyName),
                 Resolve = resolution => resolution switch
                 {
-                    NamingConflictResolution.ReplaceItem => new AlternativeActionFound(new CompoundAction(new DeleteStorageItemAction(clash, actionDependencies), moveAction)),
+                    NamingConflictResolution.ReplaceItem => new AlternativeActionFound(new CompoundAction(new MoveToRecyclingBinAction(clash), moveAction)),
                     NamingConflictResolution.IncrementName => new AlternativeActionFound(new CompoundAction(
-                        new RenameStorageItemAction(actionDependencies.FileSystem.GetNameWithoutExtension(targetItem.Path) + " (1)", targetItem, actionDependencies), moveAction)),
+                        new RenameStorageItemAction(actionDependencies.FileSystem.GetNameWithoutExtension(targetItem.Path) + " (1)", targetItem), moveAction)),
                     _ => throw new InvalidOperationException(),
                 },
                 OnCancelled = () =>
@@ -63,7 +64,7 @@ internal readonly struct MoveStorageItemAction(
             return Task.FromResult(IUserActionExecutionOutcome.Error(exception));
         }
 
-        return Task.FromResult(IUserActionExecutionOutcome.Success(new MoveStorageItemAction(item, oldFolder, indexInOldFolder, dependencies)));
+        return Task.FromResult(IUserActionExecutionOutcome.Success(new MoveStorageItemAction(item, oldFolder, indexInOldFolder)));
     }
     
     private bool NameEqualsItemName(IFileSystemItem comparisonItem)

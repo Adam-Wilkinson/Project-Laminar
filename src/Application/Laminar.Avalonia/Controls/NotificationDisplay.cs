@@ -35,7 +35,7 @@ public class NotificationDisplay : TemplatedControl
         set => SetValue(NotificationsProperty, value);
     }
 
-    public void AutoResolveAll()
+    public async Task AutoResolveAll()
     {
         if (_mainButton?.Flyout?.IsOpen is true) return;
 
@@ -43,7 +43,7 @@ public class NotificationDisplay : TemplatedControl
         while (Notifications.Count > skipped)
         {
             if (Notifications[skipped] is not NotificationDisplayItem item
-                || !item.Resolutions[item.AutoResolveIndex].Resolve())
+                || !await item.Resolutions[item.AutoResolveIndex].Resolve())
             {
                 skipped++;
             }
@@ -92,14 +92,14 @@ public record NotificationDisplayItem
     public NotificationDisplayItem(NotificationSeverity Severity,
         string Message,
         List<NotificationResolution> Resolutions,
-        Action? Dismiss = null,
+        Func<Task>? Dismiss = null,
         int AutoResolveIndex = -1)
     {
         this.Severity = Severity;
         this.Message = Message;
         this.Resolutions = Resolutions;
         this.AutoResolveIndex = AutoResolveIndex;
-        this.Dismiss = Dismiss is not null ? new RelayCommand(Dismiss) : null;
+        this.Dismiss = Dismiss is not null ? new AsyncRelayCommand(Dismiss) : null;
         if (Resolutions.Count > 0 && AutoResolveIndex >= 0)
         {
             Resolutions[AutoResolveIndex].IsHovered = true;
@@ -113,12 +113,12 @@ public record NotificationDisplayItem
     public ICommand? Dismiss { get; init; }
 }
 
-public record NotificationResolution(string Message, Action? Resolution)
+public record NotificationResolution(string Message, Func<Task>? Resolution)
 {
-    public bool Resolve()
+    public async Task<bool> Resolve()
     {
         if (Resolution is null) return false;
-        Resolution.Invoke();
+        await Resolution.Invoke();
         return true;
     }
 

@@ -14,10 +14,13 @@ internal sealed class FileSystemItemFactory(IServiceProvider provider, IEncodabl
 
     public IFileSystemFolder CreateFolder(IFileSystemFolder parent, string name) 
         => CreateFolderInternal(parent, CreatePersistentData(name, true));
-    
-    public IFileSystemRootFolder CreateRootFolder(FileSystemPath path, IPersistentDictionary data) 
-        => ActivatorUtilities.CreateInstance<FileSystemRootFolder>(provider, path, CreatePersistentData(path.NameAndExtension, true, data));
-    
+
+    public RootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition)
+    {
+        var rootFolder = ActivatorUtilities.CreateInstance<FileSystemRootFolder>(provider, definition);
+        return new RootFolderHandle(rootFolder, definition, rootFolder);
+    }
+
     public IFileSystemItem CreateFromPersistentData(IFileSystemFolder parent, IPersistentDictionary persistentDictionary)
     {
         if (!persistentDictionary[IFileSystemItemFactory.PersistenceIsFolderKey].GetValue<bool>()

@@ -5,16 +5,22 @@ using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Domain.Notifications;
+using Laminar.Domain.Observables.Value;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Storage.FileExplorer.Graph;
+using Laminar.Implementation.Storage.FileExplorer.Notifications;
 
 namespace Laminar.Implementation.Storage.FileExplorer;
 
-internal abstract class FileSystemItem : IMutableFileSystemItem, IDisposable
+internal abstract class FileSystemItem : IMutableFileSystemItem
 {
     private readonly IFileSystem _fileSystem;
     private readonly IFileSystemGraph _graph;
     private readonly IPersistentValue<bool> _isEnabled;
+    private readonly ObservableValue<FileSystemItemStatus> _effectiveStatus = new(FileSystemItemStatus.Ok);
+    
+    private FileSystemItemStatus _status = FileSystemItemStatus.Ok;
+    private IDisposable? _itemMissingNotification;
     
     protected FileSystemItem(IPersistentDictionary persistentData, IFileSystem fileSystem, IFileSystemGraph graph)
     {
@@ -41,6 +47,8 @@ internal abstract class FileSystemItem : IMutableFileSystemItem, IDisposable
 
     public abstract FileSystemItemType Info { get; }
 
+    public IReadOnlyObservableValue<FileSystemItemStatus> Status => _effectiveStatus;
+
     public string UserFriendlyName
     {
         get
@@ -66,20 +74,22 @@ internal abstract class FileSystemItem : IMutableFileSystemItem, IDisposable
     
     public NotificationManager NotificationManager { get; } = new();
     
-    public event EventHandler? Deleted;
-    
     public IFileSystemFolder? ParentFolder { get; private set; }
     
     public void Refresh()
     {
         if (!_fileSystem.Exists(Path))
         {
-            _graph.Remove(this);
-            return;
+            SetStatus(_status | FileSystemItemStatus.ItemMissing);
+            _itemMissingNotification = NotificationManager.AddNotification(new ItemMissingNotification(this, _graph));
+        }
+        else
+        {
+            SetStatus(_status & ~FileSystemItemStatus.ItemMissing);
+            _itemMissingNotification?.Dispose();
         }
         
         RefreshOverride();
-        OnPropertyChanged(nameof(Path));
     }
     
     public virtual void SetNameInternal(FileSystemGraph.MutationToken _, string newNameWithExtension)
@@ -90,13 +100,16 @@ internal abstract class FileSystemItem : IMutableFileSystemItem, IDisposable
     }
 
     public void SetParentInternal(FileSystemGraph.MutationToken _, IFileSystemFolder newParent) => SetParent(newParent);
+    
+    public void SetStatusInternal(FileSystemGraph.MutationToken _, FileSystemItemStatus newStatus) => SetStatus(newStatus);
 
-    public void OnDeleted()
+    protected virtual void SetStatus(FileSystemItemStatus newStatus)
     {
-        OnDeletedOverride();
-        Dispose();
-        Deleted?.Invoke(this, EventArgs.Empty);
+        _status = newStatus;
+        _effectiveStatus.Value = ParentFolder is null ? _status : _status | newStatus;   
     }
+
+    internal void OnParentStatusChanged(FileSystemItemStatus newStatus) => _effectiveStatus.Value = _status | newStatus;
     
     internal virtual void OnEffectivelyEnabledChanged()
     {
@@ -118,10 +131,6 @@ internal abstract class FileSystemItem : IMutableFileSystemItem, IDisposable
     {
     }
 
-    protected virtual void OnDeletedOverride()
-    {
-    }
-
     protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
@@ -133,9 +142,5 @@ internal abstract class FileSystemItem : IMutableFileSystemItem, IDisposable
         field = value;
         OnPropertyChanged(propertyName);
         return true;
-    }
-
-    public void Dispose()
-    {
     }
 }

@@ -8,4 +8,5 @@ public enum NotificationType
     RuntimeLoadingPlugin,
     RuntimePluginNotFound,
     LoadingFolderContents,
+    StorageItemMissing
 }

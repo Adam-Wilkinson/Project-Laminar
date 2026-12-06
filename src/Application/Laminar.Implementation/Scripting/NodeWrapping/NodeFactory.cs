@@ -16,8 +16,6 @@ internal class NodeFactory(IEncodableDataFactory dataFactory, IExceptionHandler 
     public const string PluginKey = "plugin";
     private const string NodeNameKey = "type";
     
-    private readonly NodeNotificationFactory _notificationFactory = new();
-    
     public INodeContainer FromPersistentData(IPersistentDictionary persistentDictionary, IWorkspace host)
     {
         var pluginName = persistentDictionary.GetValueOrThrow<string>(PluginKey);
@@ -31,7 +29,7 @@ internal class NodeFactory(IEncodableDataFactory dataFactory, IExceptionHandler 
             Definition = new EditableLabel()
         }, null);
 
-        return new NodeContainer(nodeDescriptor, nameRow, persistentDictionary, _notificationFactory, host.PluginManager, exceptionHandler);
+        return new NodeContainer(nodeDescriptor, nameRow, persistentDictionary, host.PluginManager, exceptionHandler);
     }
 
     public INodeContainer FromDescriptor(NodeDescriptor descriptor, IWorkspace host)

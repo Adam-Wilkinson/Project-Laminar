@@ -13,7 +13,7 @@ internal sealed class FileSystemMonitor(
     IFileSystemSynchronizer fileSystemSynchronizer,
     IFileSystem fileSystem,
     IDispatcher dispatcher,
-    ILogger<IFileSystemMonitor> logger)
+    ILogger<FileSystemMonitor> logger)
     : IFileSystemMonitor, IDisposable
 {
     private static readonly TimeSpan FileSystemModifiedRefreshDelay = new(0, 0, 0, 0, 300);
@@ -25,14 +25,14 @@ internal sealed class FileSystemMonitor(
             SingleWriter = false,
         });
     
-    private readonly HashSet<IFileSystemRootFolder> _outdatedFolders = [];
+    private readonly HashSet<IFileSystemFolder> _outdatedFolders = [];
     private readonly Lock _mutationLock = new();
     private readonly List<IDisposable> _monitors = [];
 
     private Task? _processFileSystemEventsTask;
     private CancellationTokenSource? _refreshCts;
 
-    public IDisposable StartMonitoring(IFileSystemRootFolder folder, FileSystemPath[]? excludedPaths = null)
+    public IDisposable StartMonitoring(IFileSystemFolder folder, FileSystemPath[]? excludedPaths = null)
     {
         _processFileSystemEventsTask ??= Task.Run(ProcessFileSystemEvents);
         excludedPaths ??= [];
@@ -50,7 +50,7 @@ internal sealed class FileSystemMonitor(
         return folderWatcher;
     }
 
-    private void OnFileSystemEvent(FileSystemEventArgs e, IFileSystemRootFolder folder, FileSystemPath[] excludedPaths)
+    private void OnFileSystemEvent(FileSystemEventArgs e, IFileSystemFolder folder, FileSystemPath[] excludedPaths)
     {
         if (excludedPaths.Contains(e.FullPath))
         {
@@ -71,7 +71,7 @@ internal sealed class FileSystemMonitor(
         _updateChannel.Writer.TryWrite(new MonitorEventArgs(folder, laminarEvent));
     }
 
-    private void OnFileSystemError(ErrorEventArgs e, IFileSystemRootFolder folder)
+    private void OnFileSystemError(ErrorEventArgs e, IFileSystemFolder folder)
     {
         logger.LogError(e.GetException(), "Error when processing file system changed events. Refreshing manually");
         folder.Refresh();
@@ -128,7 +128,7 @@ internal sealed class FileSystemMonitor(
             {
                 await Task.Delay(FileSystemModifiedRefreshDelay, token);
 
-                List<IFileSystemRootFolder> snapshot;
+                List<IFileSystemFolder> snapshot;
                 lock (_mutationLock)
                 {
                     snapshot = [.. _outdatedFolders];
@@ -155,5 +155,5 @@ internal sealed class FileSystemMonitor(
         }
     }
 
-    private record struct MonitorEventArgs(IFileSystemRootFolder RootFolder, FileSystemEvent FileSystemEvent);
+    private record struct MonitorEventArgs(IFileSystemFolder RootFolder, FileSystemEvent FileSystemEvent);
 }

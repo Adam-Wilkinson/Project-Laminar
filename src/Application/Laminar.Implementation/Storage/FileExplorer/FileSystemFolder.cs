@@ -91,24 +91,26 @@ internal class FileSystemFolder : FileSystemItem, IMutableFileSystemFolder
         }
     }
 
-    protected override void OnDeletedOverride()
+    protected override void SetStatus(FileSystemItemStatus newStatus)
     {
+        base.SetStatus(newStatus);
         if (Contents is null) return;
-        foreach (var storageItem in Contents)
+        foreach (var child in Contents)
         {
-            (storageItem as IMutableFileSystemItem)?.OnDeleted();
+            (child as FileSystemItem)?.OnParentStatusChanged(newStatus);
         }
     }
 
     public void InsertChildInternal(FileSystemGraph.MutationToken _, IFileSystemItem newChild, int index)
     {
+        if (newChild is not FileSystemItem childInternal) throw new InvalidOperationException();
+        
         if (_loadContentsTask is null)
         {
             GetOrLoadContents();
         }
         
         _contentsInternal?.Insert(index, newChild);
-        if (newChild is not FileSystemItem childInternal) throw new InvalidOperationException();
         _persistentContents?.Insert(index).GetOrCreateCollection(childInternal.PersistentStorage);
     }
 
@@ -159,8 +161,7 @@ internal class FileSystemFolder : FileSystemItem, IMutableFileSystemFolder
         using var _ = NotificationManager.AddNotification(new LoadingFolderContentsNotification());
         _persistentContents = null;
         var persistentContents = PersistentStorage[nameof(Contents)].GetOrCreateCollection<IPersistentList>();
-        foreach (var persistentDictionary in persistentContents
-                     .Select(x => x.GetOrCreateCollection<IPersistentDictionary>()))
+        foreach (var persistentDictionary in persistentContents.Select(data => data.GetOrCreateCollection<IPersistentDictionary>()))
         {
             _graph.AddFromPersistentData(this, persistentDictionary);
         }

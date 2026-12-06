@@ -9,13 +9,17 @@ namespace Laminar.Implementation.Storage.FileExplorer.UserActions;
 
 internal readonly struct RenameStorageItemAction(
     string newName, 
-    IFileSystemItem item, 
-    FileBrowserActionDependencies dependencies) : IUserAction
+    IFileSystemItem item) : IUserAction
 {
     public IFileSystemItem Target => item;
     
-    public Task<IUserActionExecutionOutcome> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
+        if (context.TryGetRegisteredDependencies<FileBrowserActionDependencies>() is not { } dependencies)
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(FileBrowserActionDependencies), this)));
+        }
+        
         var oldName = dependencies.FileSystem.GetNameWithoutExtension(item.Path);
         var itemExtension = dependencies.FileSystem.GetExtension(item.Path);
 
@@ -49,8 +53,8 @@ internal readonly struct RenameStorageItemAction(
                 Exception = new FileWithNameExistsException(newName),
                 Resolve = resolution => resolution switch
                 {
-                    NamingConflictResolution.IncrementName => new AlternativeActionFound(new RenameStorageItemAction(name + " (1)", targetItem, actionDependencies)),
-                    NamingConflictResolution.ReplaceItem => new AlternativeActionFound(new CompoundAction(new DeleteStorageItemAction(clash, actionDependencies), renameAction)),
+                    NamingConflictResolution.IncrementName => new AlternativeActionFound(new RenameStorageItemAction(name + " (1)", targetItem)),
+                    NamingConflictResolution.ReplaceItem => new AlternativeActionFound(new CompoundAction(new MoveToRecyclingBinAction(clash), renameAction)),
                     _ => throw new InvalidOperationException(),
                 },
                 OnCancelled = item.Refresh,
@@ -66,6 +70,6 @@ internal readonly struct RenameStorageItemAction(
             return Task.FromResult(IUserActionExecutionOutcome.Error(exception));
         }
         
-        return Task.FromResult(IUserActionExecutionOutcome.Success(new RenameStorageItemAction(oldName, item, dependencies)));
+        return Task.FromResult(IUserActionExecutionOutcome.Success(new RenameStorageItemAction(oldName, item)));
     }
 }

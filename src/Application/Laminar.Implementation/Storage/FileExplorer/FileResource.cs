@@ -4,6 +4,7 @@ using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Domain.Exceptions;
+using Laminar.Domain.Observables.Value;
 
 namespace Laminar.Implementation.Storage.FileExplorer;
 
@@ -39,7 +40,14 @@ internal sealed class FileResource<TValue, TData> : IFileResource<TValue>
         
         File = file;
         File.PropertyChanged += OnFilePropertyChanged;
-        File.Deleted += OnFileDeleted;
+        File.Status.Changed += OnFileStatusChanged;
+    }
+
+    private void OnFileStatusChanged(object? sender, ObservableValueChangedEventArgs<FileSystemItemStatus> e)
+    {
+        if (!e.NewValue.HasFlag(FileSystemItemStatus.Deleted)) return;
+        Dispose();
+        Deleted?.Invoke(this, EventArgs.Empty);
     }
 
     public IFileSystemFile File { get; }
@@ -55,13 +63,7 @@ internal sealed class FileResource<TValue, TData> : IFileResource<TValue>
         CleanupDiskResource();
         (Value as IDisposable)?.Dispose();
         File.PropertyChanged -= OnFilePropertyChanged;
-        File.Deleted -= OnFileDeleted;
-    }
-
-    private void OnFileDeleted(object? sender, EventArgs e)
-    {
-        Dispose();
-        Deleted?.Invoke(this, EventArgs.Empty);
+        File.Status.Changed -= OnFileStatusChanged;
     }
 
     private void OnFilePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -90,7 +92,7 @@ internal sealed class FileResource<TValue, TData> : IFileResource<TValue>
     private void FileCreationWaitWarning(object? sender, EventArgs e)
     {
         _exceptionHandler.OnException(new FileCreationTimeoutException(File.Path));
-        File.GetRootFolder().Refresh();
+        File.ParentFolder?.Refresh();
     }
 
     private void FileCreated(object? sender, EventArgs e) => InitializeOrAwaitDiskResource();

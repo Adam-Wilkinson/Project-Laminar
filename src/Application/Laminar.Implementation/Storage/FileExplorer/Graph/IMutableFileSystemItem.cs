@@ -8,5 +8,5 @@ internal interface IMutableFileSystemItem : IFileSystemItem
     
     internal void SetParentInternal(FileSystemGraph.MutationToken _, IFileSystemFolder newParent);
     
-    internal void OnDeleted();
+    internal void SetStatusInternal(FileSystemGraph.MutationToken _, FileSystemItemStatus newStatus);
 }

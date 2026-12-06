@@ -2,8 +2,18 @@ using Laminar.Domain.Notifications;
 
 namespace Laminar.Implementation.Storage.FileExplorer.Notifications;
 
-public class LoadingFolderContentsNotification : LifetimeControlledNotification
+internal sealed class LoadingFolderContentsNotification 
+    : INotificationHandle<INotification>
 {
-    public override NotificationSeverity Severity => NotificationSeverity.Loading;
-    public override NotificationType Type => NotificationType.LoadingFolderContents;
+    public INotification Notification { get; } = new Notification
+    {
+        Severity = NotificationSeverity.Loading,
+        Type = NotificationType.LoadingFolderContents,
+    };
+    
+    public event EventHandler? NotificationResolved;
+    
+    public void Dispose()
+    {
+    }
 }

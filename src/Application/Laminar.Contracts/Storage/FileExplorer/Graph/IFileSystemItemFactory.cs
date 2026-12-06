@@ -12,7 +12,9 @@ public interface IFileSystemItemFactory
     
     public IFileSystemFolder CreateFolder(IFileSystemFolder parent, string name);
     
-    public IFileSystemRootFolder CreateRootFolder(FileSystemPath path, IPersistentDictionary data);
+    public RootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition);
     
     public IFileSystemItem CreateFromPersistentData(IFileSystemFolder parent, IPersistentDictionary persistentDictionary);
 }
+
+public record RootFolderHandle(IFileSystemFolder Folder, IFileSystemFolderDefinition Definition, IDisposable Disposable);

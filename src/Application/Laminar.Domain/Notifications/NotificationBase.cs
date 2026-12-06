@@ -1,6 +1,6 @@
 namespace Laminar.Domain.Notifications;
 
-public abstract class NotificationBase
+public abstract class NotificationBase : INotification
 {
     public abstract NotificationSeverity Severity { get; }
     public abstract NotificationType Type { get; }

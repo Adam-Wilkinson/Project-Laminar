@@ -11,7 +11,7 @@ public class UserPromptErrorResolver(DialogService dialogService) : IUserActionE
     private static readonly ValueDialogOption<NamingConflictResolution> ReplaceExistingFile = new(NamingConflictResolution.ReplaceItem, "Replace file");
     private static readonly ValueDialogOption<NamingConflictResolution> IncrementFileName = new(NamingConflictResolution.IncrementName, "Increment name");
 
-    public Task<IUserActionErrorResolution?> TryResolve(IUserActionExecutionOutcome executionOutcome) => executionOutcome switch
+    public Task<IUserActionErrorResolution> TryResolve(IResolvableError executionOutcome) => executionOutcome switch
     {
         ResolvableError<NamingConflictResolution> 
         { 
@@ -35,16 +35,16 @@ public class UserPromptErrorResolver(DialogService dialogService) : IUserActionE
             SelectedOptionIndex = 2,
             CancelledOptionIndex = 0,
         }),
-        ResolvableError<DeleteRootFolderConfirmation>
+        ResolvableError<RemoveWorkspaceConfirmation>
         {
             Exception: DeleteRootFolderException { FolderPath: var deletedFolderPath }
         } deleteRootFolderConfirmation => ResolveError(deleteRootFolderConfirmation, new LaminarDialogViewModel
         {
             Options = [
                 DialogOption.Cancel, 
-                DialogOption.WithValue(DeleteRootFolderConfirmation.RemoveRootFolder, "Forget root folder"),
+                DialogOption.WithValue(RemoveWorkspaceConfirmation.Forget, "Forget root folder"),
                 // DialogOption.WithValue(DeleteRootFolderConfirmation.RemoveRootFolderAndCleanup, "Forget root folder and related information"),
-                DialogOption.WithValue(DeleteRootFolderConfirmation.DeleteRootFolder, "Delete permanently")],
+                DialogOption.WithValue(RemoveWorkspaceConfirmation.Delete, "Delete permanently")],
             Message = $"You are attempting to delete the root folder '{deletedFolderPath.NameAndExtension}'. This will permanently delete this folder and all its children.\r\n\r\nYou can also remove this folder from Project: Laminar without deleting it from your file system",
             AdditionalCheckboxText = "Also delete Project: Laminar information files",
             AdditionalCheckboxChecked = true,
@@ -52,15 +52,15 @@ public class UserPromptErrorResolver(DialogService dialogService) : IUserActionE
             CancelledOptionIndex = 0,
         }, (answer, isChecked) => (answer, isChecked) switch
         {
-            (DeleteRootFolderConfirmation.DeleteRootFolder, _) => DeleteRootFolderConfirmation.DeleteRootFolder,
-            (DeleteRootFolderConfirmation.RemoveRootFolder, true) => DeleteRootFolderConfirmation.RemoveRootFolderAndCleanup,
-            (DeleteRootFolderConfirmation.RemoveRootFolder, false) => DeleteRootFolderConfirmation.RemoveRootFolder,
+            (RemoveWorkspaceConfirmation.Delete, _) => RemoveWorkspaceConfirmation.Delete,
+            (RemoveWorkspaceConfirmation.Forget, true) => RemoveWorkspaceConfirmation.ForgetAndCleanup,
+            (RemoveWorkspaceConfirmation.Forget, false) => RemoveWorkspaceConfirmation.Forget,
             _ => throw new ArgumentOutOfRangeException(nameof(answer))
         }),
-        _ => Task.FromResult<IUserActionErrorResolution?>(null),
+        _ => Task.FromResult<IUserActionErrorResolution>(new UserActionUnresolved()),
     };
 
-    private async Task<IUserActionErrorResolution?> ResolveError<T>(
+    private async Task<IUserActionErrorResolution> ResolveError<T>(
         ResolvableError<T> resolvable, 
         LaminarDialogViewModel dialog,
         Func<T, bool, T>? isCheckedFilter = null)

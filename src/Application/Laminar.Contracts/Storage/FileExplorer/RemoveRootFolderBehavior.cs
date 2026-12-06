@@ -1,7 +1,7 @@
 namespace Laminar.Contracts.Storage.FileExplorer;
 
 [Flags]
-public enum RemoveRootFolderBehaviors
+public enum RemoveFolderBehaviors
 {
     None = 0,
     DeletePersistentData = 1

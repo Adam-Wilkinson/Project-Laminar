@@ -5,16 +5,19 @@ namespace Laminar.Implementation.Base.ActionSystem;
 internal sealed class ActionHistoryEvent
 {
     private IUserAction _nextAction;
+    private IActionContext _context;
     private ActionHistoryTraversalType _nextExpectedTraversalType;
     private readonly IReadOnlyList<ActionHistoryEventParticipant> _participants;
 
     public ActionHistoryEvent(IUserAction originalAction,
+        IActionContext context,
         ActionHistoryTraversalType firstTraversalType,
         IEnumerable<ActionHistory> participants)
     {
         _participants = [.. participants.Select(x => new ActionHistoryEventParticipant(x, this, firstTraversalType))];
         _nextAction = originalAction;
         _nextExpectedTraversalType = firstTraversalType;
+        _context = context;
     }
 
     public bool IsExecutable { get; private set; } = true;
@@ -46,7 +49,7 @@ internal sealed class ActionHistoryEvent
 
         if (rollingResult.Succeeded)
         {
-            var actionOutcome = await resolver.Resolve(_nextAction);
+            var actionOutcome = await resolver.Resolve(_nextAction, _context);
             switch (actionOutcome)
             {
                 case UserActionSuccess success:

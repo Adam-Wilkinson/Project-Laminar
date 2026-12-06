@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Laminar.Domain;
 using Laminar.Domain.Notifications;
 using Laminar.Domain.Observables.Value;
 using Laminar.Domain.ValueObjects;
@@ -16,6 +15,8 @@ public interface IFileSystemItem : INotifyPropertyChanged
 
     public FileSystemItemType Info { get; }
     
+    public IReadOnlyObservableValue<FileSystemItemStatus> Status { get; }
+    
     public string UserFriendlyName { get; }
 
     public bool IsEnabled { get; set; }
@@ -25,8 +26,6 @@ public interface IFileSystemItem : INotifyPropertyChanged
     public IFileSystemFolder? ParentFolder { get; }
 
     public NotificationManager NotificationManager { get; }
-    
-    public event EventHandler? Deleted;
     
     public void Refresh();
 }

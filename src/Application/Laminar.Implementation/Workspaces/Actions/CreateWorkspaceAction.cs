@@ -10,7 +10,7 @@ public readonly struct CreateWorkspaceAction(
 {
     public FileSystemPath NewWorkspacePath => newWorkspacePath;
     
-    public Task<IUserActionExecutionOutcome> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
         allPaths.Value = [.. allPaths.Value, newWorkspacePath];
         return Task.FromResult(IUserActionExecutionOutcome.Success(new RemoveWorkspaceAction()));

@@ -10,7 +10,7 @@ internal readonly struct MoveNodeAction(INodeContainer nodeContainer, Point loca
 
     public INodeContainer NodeContainer => nodeContainer;
     
-    public Task<IUserActionExecutionOutcome> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
         nodeContainer.Location.Value += LocationDelta;
         return Task.FromResult(IUserActionExecutionOutcome.Success(new MoveNodeAction(nodeContainer, -LocationDelta)));

@@ -12,7 +12,7 @@ internal sealed class PluginManager(IWorkspace host, IPluginLibrary library, IEx
 {
     private readonly IWritableInstalledPluginCollection _userInstalledPlugins = new WritableInstalledPluginCollection(host);
 
-    private PluginActionContext Context => field ??= new PluginActionContext(host, library, _userInstalledPlugins);
+    private PluginActionDependencies Dependencies => field ??= new PluginActionDependencies(host, library, _userInstalledPlugins);
 
     public IInstalledPluginCollection InstalledPlugins => _userInstalledPlugins;
     
@@ -20,7 +20,7 @@ internal sealed class PluginManager(IWorkspace host, IPluginLibrary library, IEx
 
     public async Task<UserActionResult> EnsurePluginInstalled(VersionedPluginId pluginId)
     {
-        var result = await Host.ActionScope.ExecuteAction(new InstallPluginAction(pluginId, Context));
+        var result = await Host.ActionScope.ExecuteAction(new InstallPluginAction(pluginId, Dependencies));
         if (!result.Succeeded)
         {
             await exceptionHandler.OnExceptionsAsync(result.Exceptions);
@@ -31,7 +31,7 @@ internal sealed class PluginManager(IWorkspace host, IPluginLibrary library, IEx
 
     public async Task<UserActionResult> UninstallPlugin(string pluginId)
     {
-        var result = await Host.ActionScope.ExecuteAction(new UninstallPluginAction(pluginId, Context));
+        var result = await Host.ActionScope.ExecuteAction(new UninstallPluginAction(pluginId, Dependencies));
         if (!result.Succeeded)
         {
             await exceptionHandler.OnExceptionsAsync(result.Exceptions);

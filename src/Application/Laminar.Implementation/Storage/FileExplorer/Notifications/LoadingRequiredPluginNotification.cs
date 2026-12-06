@@ -3,11 +3,19 @@ using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Implementation.Storage.FileExplorer.Notifications;
 
-public class LoadingRequiredPluginNotification(VersionedPluginId plugin) : LifetimeControlledNotification<VersionedPluginId>
+internal sealed class LoadingRequiredPluginNotification(VersionedPluginId plugin) 
+    : INotificationHandle<INotification>
 {
-    public override NotificationSeverity Severity => NotificationSeverity.Loading;
+    public INotification Notification { get; } = new Notification<VersionedPluginId>
+    {
+        Severity = NotificationSeverity.Loading,
+        Type = NotificationType.RuntimeLoadingPlugin,
+        Data = plugin
+    };
     
-    public override NotificationType Type => NotificationType.RuntimeLoadingPlugin;
-
-    public override VersionedPluginId Data { get; } = plugin;
+    public event EventHandler? NotificationResolved;
+    
+    public void Dispose()
+    {
+    }
 }

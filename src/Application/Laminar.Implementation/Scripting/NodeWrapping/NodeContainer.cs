@@ -27,7 +27,6 @@ internal sealed class NodeContainer : INodeContainer
         NodeDescriptor descriptor,
         INodeRow<IInterfaceData<EditableLabel, string>> nameRow, 
         IPersistentDictionary persistentDictionary,
-        NodeNotificationFactory notificationFactory,
         IPluginManager pluginManager,
         IExceptionHandler exceptionHandler)
     {
@@ -46,11 +45,11 @@ internal sealed class NodeContainer : INodeContainer
 
             if (pluginManager.InstalledPlugins.GetPluginVersion(Descriptor.Plugin.Name) == Descriptor.Plugin.Version)
             {
-                Notifications.AddNotification(notificationFactory.PluginDoesNotContainNode(Descriptor.Plugin, this));
+                Notifications.AddNotification(new PluginDoesNotContainNodeNotification(this, Descriptor.Plugin));
             }
             else
             {
-                Notifications.AddNotification(notificationFactory.PluginNotInstalled(Descriptor.Plugin, this, pluginManager));
+                Notifications.AddNotification(new PluginNotInstalledNotification(this, descriptor.Plugin, pluginManager));
             }
 
             return;

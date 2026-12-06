@@ -15,7 +15,7 @@ internal readonly struct EstablishConnectionAction(
 
     public IInputConnector InputConnector { get; } = inputConnector;
     
-    public Task<IUserActionExecutionOutcome> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
         if (!OutputConnector.CanConnectTo(InputConnector) && !InputConnector.CanConnectTo(OutputConnector))
         {

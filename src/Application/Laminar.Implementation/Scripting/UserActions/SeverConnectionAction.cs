@@ -14,11 +14,11 @@ internal readonly struct SeverConnectionAction(
     
     public IInputConnector InputConnector { get; } = inputConnector;
     
-    public Task<IUserActionExecutionOutcome> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
         if (!writableNodeGraph.ConnectionExists(OutputConnector, InputConnector, out _))
         {
-            return Task.FromResult(IUserActionExecutionOutcome.Error(new ConnectionDoesNotExistException(OutputConnector, InputConnector)));
+            return Task.FromResult(IUserActionExecutionOutcome.Ineffectual());
         }
         
         writableNodeGraph.SeverConnection(OutputConnector, InputConnector);

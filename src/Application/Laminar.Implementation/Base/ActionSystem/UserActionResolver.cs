@@ -5,44 +5,41 @@ namespace Laminar.Implementation.Base.ActionSystem;
 public class UserActionResolver(IEnumerable<IUserActionErrorResolver> errorResolvers) : IUserActionResolver
 {
     private readonly List<IUserActionErrorResolver> _errorResolvers = [.. errorResolvers];
-    
-    public async Task<IUserActionExecutionOutcome> Resolve(IUserAction action)
+
+    public async Task<IUserActionExecutionOutcome> Resolve(IUserAction action, IActionContext context)
     {
         IUserActionExecutionOutcome executionOutcome;
         try
         {
-            executionOutcome = await action.Execute();
+            executionOutcome = await action.Execute(context);
         }
         catch (Exception ex)
         {
             return IUserActionExecutionOutcome.Error(ex);
         }
-    
+
         if (executionOutcome is UserActionSuccess success) return success;
 
         if (executionOutcome is UserActionAlternative { AlternativeAction: { } alternative })
         {
-            return await Resolve(alternative);
-        }
-    
-        foreach (var errorResolver in _errorResolvers)
-        {
-            var resolution = await errorResolver.TryResolve(executionOutcome);
-            switch (resolution)
-            {
-                case UserActionCancelledResolution:
-                    (executionOutcome as IResolvableError)?.OnCancelled?.Invoke();
-                    return IUserActionExecutionOutcome.Cancelled();
-                case AlternativeActionFound { AlternativeAction: { } alternativeAction }:
-                    return await Resolve(alternativeAction);
-                default:
-                    continue;
-            }
+            return await Resolve(alternative, context);
         }
 
-        if (executionOutcome is IResolvableError unresolvedError)
+        if (executionOutcome is IResolvableError resolvable)
         {
-            executionOutcome = IUserActionExecutionOutcome.Error(unresolvedError.Exception);
+            switch (await _errorResolvers.TryResolve(resolvable))
+            {
+                case AlternativeActionFound foundAlternative:
+                    executionOutcome = await Resolve(foundAlternative.AlternativeAction, context);
+                    break;
+                case UserActionCancelledResolution:
+                    resolvable.OnCancelled?.Invoke();
+                    executionOutcome = IUserActionExecutionOutcome.Cancelled();
+                    break;
+                case UserActionUnresolved:
+                    executionOutcome = IUserActionExecutionOutcome.Error(resolvable.Exception);
+                    break;
+            }
         }
 
         return executionOutcome;

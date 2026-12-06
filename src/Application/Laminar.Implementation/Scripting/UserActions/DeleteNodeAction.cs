@@ -9,9 +9,9 @@ internal readonly struct DeleteNodeAction(INodeContainer nodeContainer, INodeCol
 {
     public INodeContainer NodeContainer { get; } = nodeContainer;
     
-    public Task<IUserActionExecutionOutcome> Execute() => Task.FromResult(nodes.DeleteNode(NodeContainer)
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context) => Task.FromResult(nodes.DeleteNode(NodeContainer)
         ? IUserActionExecutionOutcome.Success(new AddNodeAction(NodeContainer, nodes))
-        : IUserActionExecutionOutcome.Error(new NodeTreeDoesNotContainNodeException(NodeContainer)));
+        : IUserActionExecutionOutcome.Ineffectual());
 
     public override string ToString() => $"Delete Node: {NodeContainer}";
 }

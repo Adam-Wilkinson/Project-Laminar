@@ -8,35 +8,33 @@ namespace Laminar.Implementation.Storage.FileExplorer.Graph;
 
 internal sealed class FileSystemGraph(
     IMutableFileSystemItemRepository repository,
-    IFileSystemItemFactory itemFactory,
-    IEncodableDataFactory dataFactory) : IFileSystemGraph, IDisposable
+    IFileSystemItemFactory itemFactory) : IFileSystemGraph, IDisposable
 {
     private static MutationToken _token = null!;
-    private readonly Dictionary<FileSystemPath, IFileSystemRootFolder> _rootFolders = [];
-    
-    public IFileSystemRootFolder CreateRootFolder(FileSystemPath path, IPersistentDictionary? data = null)
+    private readonly Dictionary<FileSystemPath, RootFolderHandle> _rootFolders = [];
+
+    public IFileSystemFolder CreateRootFolder(IFileSystemFolderDefinition definition)
     {
-        if (_rootFolders.ContainsKey(path))
+        if (_rootFolders.ContainsKey(definition.Path))
         {
             throw new InvalidOperationException("Root folder already registered");
         }
         
-        data ??= dataFactory.GetEncodableData<IPersistentDictionary>();
-        var newRoot = itemFactory.CreateRootFolder(path, data);
-        _rootFolders.Add(path, newRoot);
-        repository.Add(_token, newRoot);
-        return newRoot;
+        var newRoot = itemFactory.CreateRootFolder(definition);
+        _rootFolders.Add(definition.Path, newRoot);
+        repository.Add(_token, newRoot.Folder);
+        return newRoot.Folder;
     }
 
-    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveRootFolderBehaviors behaviors = RemoveRootFolderBehaviors.None)
+    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveFolderBehaviors behaviors = RemoveFolderBehaviors.None)
     {
         if (!_rootFolders.Remove(folderPath, out var rootFolder))
         {
             return false;
         }
-
-        ToMutable(rootFolder).OnRemoved(_token, behaviors);
-        repository.Remove(_token, rootFolder);
+        
+        rootFolder.Disposable.Dispose();
+        repository.Remove(_token, rootFolder.Folder);
         return true;
     }
 
@@ -68,7 +66,7 @@ internal sealed class FileSystemGraph(
     {
         repository.Remove(_token, item);
         ToMutable(item.ParentFolder).RemoveChildInternal(_token, item);
-        ToMutable(item).OnDeleted();
+        ToMutable(item).SetStatusInternal(_token, FileSystemItemStatus.Deleted);
     }
 
     public IFileSystemFolder AddFolder(IFileSystemFolder parent, int indexInParent, string name)
@@ -168,16 +166,6 @@ internal sealed class FileSystemGraph(
         return mutable;
     }
     
-    private static IMutableFileSystemRootFolder ToMutable(IFileSystemRootFolder? folder)
-    {
-        if (folder is not IMutableFileSystemRootFolder mutable)
-        {
-            throw new InvalidOperationException("The storage graph can only change mutable storage items");
-        }
-
-        return mutable;
-    }
-    
     internal class MutationToken
     {
         static MutationToken()
@@ -189,7 +177,7 @@ internal sealed class FileSystemGraph(
         {
         }
     }
-
+    
     public void Dispose()
     {
         while (_rootFolders.Count > 0)

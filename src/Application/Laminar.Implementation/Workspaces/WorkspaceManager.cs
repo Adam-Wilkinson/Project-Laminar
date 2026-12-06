@@ -21,7 +21,7 @@ internal sealed class WorkspaceManager(
     private const string WorkspaceFileName = ".laminar.workspace";
     private static readonly FileSystemPath DefaultWorkspace = DataLocations.RoamingDataFolder.ChildPath("Default").ChildPath(WorkspaceFileName);
 
-    private readonly IPersistentValue<List<FileSystemPath>> _workspaces = dataManager
+    private readonly IPersistentValue<List<FileSystemPath>> _workspacePaths = dataManager
         .GetDataStore(DataStoreKey.PersistentData)
         ["Workspaces"].GetValueOrInitialize<List<FileSystemPath>>([DefaultWorkspace]);
     
@@ -30,10 +30,10 @@ internal sealed class WorkspaceManager(
     public IReadOnlyObservableList<IWorkspace> Workspaces => field ??= CreateWorkspaces();
 
     public Task<UserActionResult> AddWorkspace(FileSystemPath workspacePath)
-        => userActionManager.GetScope(IFileBrowser.ActionScopeKey).ExecuteAction(new CreateWorkspaceAction(_workspaces, workspacePath));
+        => userActionManager.GetScope(IFileBrowser.ActionScopeKey).ExecuteAction(new CreateWorkspaceAction(_workspacePaths, workspacePath));
 
     public Task<UserActionResult> RemoveWorkspace(FileSystemPath workspacePath)
-        => userActionManager.GetScope(IFileBrowser.ActionScopeKey).ExecuteAction(new RemoveWorkspaceAction(_workspaces, workspacePath));
+        => userActionManager.GetScope(IFileBrowser.ActionScopeKey).ExecuteAction(new RemoveWorkspaceAction(_workspacePaths, workspacePath));
     
     private void PluginManagerOnPluginChanged(object? sender, PluginChangedEventArgs e)
     {
@@ -49,7 +49,7 @@ internal sealed class WorkspaceManager(
     
     private IReadOnlyObservableList<IWorkspace> CreateWorkspaces()
     {
-        var workspaces = _workspaces.ToObservableList()
+        var workspaces = _workspacePaths.ToObservableList()
             .ObservableMap(IWorkspace (x) => ActivatorUtilities.CreateInstance<Workspace>(serviceProvider, x));
         _workspacesSubscription = workspaces.SubscribeForEach(OnWorkspaceAdded, OnWorkspaceRemoved);
         return workspaces;

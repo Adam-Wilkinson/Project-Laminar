@@ -2,5 +2,5 @@
 
 public interface IUserAction
 {
-    public Task<IUserActionExecutionOutcome> Execute();
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context);
 }

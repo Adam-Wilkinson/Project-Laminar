@@ -53,8 +53,8 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         _persistentData = persistentDataManager.GetDataOnDisk<IPersistentDictionary>(workspaceFilePath,
                 new JsonPersistentDataTranscoder(null!));
         
-        RootFolder = graph.CreateRootFolder(rootFolderPath,
-            _persistentData.Data["FileSystemState"].GetOrCreateCollection<IPersistentDictionary>());
+        RootFolder = graph.CreateRootFolder(new WorkspaceRootFolderDefinition(rootFolderPath,
+            _persistentData.Data["FileSystemState"].GetOrCreateCollection<IPersistentDictionary>()));
         RootFolder.Deleted += RootFolderOnDeleted;
         _ = RunBackgroundStartup();
     }
@@ -74,7 +74,7 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
 
     public IUserActionScope ActionScope { get; }
 
-    public IFileSystemRootFolder RootFolder { get; }
+    public IFileSystemFolder RootFolder { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

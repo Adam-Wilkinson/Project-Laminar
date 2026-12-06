@@ -3,11 +3,25 @@ using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Implementation.Storage.FileExplorer.Notifications;
 
-public class PluginNotFoundNotification(VersionedPluginId pluginId) : DismissableNotification<VersionedPluginId>
+internal sealed class PluginNotFoundNotification(VersionedPluginId pluginId) 
+    : INotificationHandle<DismissableNotification<VersionedPluginId>>
 {
-    public override NotificationSeverity Severity => NotificationSeverity.Warning;
+    public DismissableNotification<VersionedPluginId> Notification => field ??= new (OnDismissed)
+    {
+        Severity = NotificationSeverity.Warning,
+        Type = NotificationType.RuntimePluginNotFound,
+        Data = pluginId
+    };
     
-    public override NotificationType Type => NotificationType.RuntimePluginNotFound;
+    public event EventHandler? NotificationResolved;
     
-    public override VersionedPluginId Data { get; } = pluginId;
+    private Task OnDismissed()
+    {
+        NotificationResolved?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+    }
 }

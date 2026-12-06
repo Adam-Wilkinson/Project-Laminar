@@ -16,7 +16,9 @@ public interface IWorkspace
     
     public ILoadedNodeManager NodeManager { get; }
 
-    public IFileSystemRootFolder RootFolder { get; }
+    public IFileSystemFolder RootFolder { get; }
 
     public IUserActionScope ActionScope { get; }
+
+    public event EventHandler Disposed;
 }

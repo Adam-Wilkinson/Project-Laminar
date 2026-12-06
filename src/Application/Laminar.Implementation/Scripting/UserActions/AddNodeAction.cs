@@ -9,11 +9,11 @@ internal readonly struct AddNodeAction(INodeContainer nodeContainer, INodeCollec
 {
     public INodeContainer NodeContainer { get; } = nodeContainer;
     
-    public Task<IUserActionExecutionOutcome> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
         if (nodes.ContainsNode(NodeContainer))
         {
-            return Task.FromResult(IUserActionExecutionOutcome.Error(new NodeTreeContainsNodeException(NodeContainer)));
+            return Task.FromResult(IUserActionExecutionOutcome.Ineffectual());
         }
         
         nodes.AddNode(NodeContainer);

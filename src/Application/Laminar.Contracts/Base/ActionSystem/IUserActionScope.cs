@@ -7,6 +7,8 @@ public interface IUserActionScope
     public IUserActionScope CreateChild(params IUserActionSimplifier[] simplifiers);
 
     public void AddSimplifier(IUserActionSimplifier simplifier);
+
+    public IUserActionScope AddContextDependency<T>(T dependency) where T : notnull;
     
     public Task<UserActionResult> ExecuteAction(IUserAction action);
     
