@@ -8,34 +8,15 @@ namespace Laminar.Implementation.Storage.FileExplorer.Graph;
 
 internal sealed class FileSystemGraph(
     IMutableFileSystemItemRepository repository,
-    IFileSystemItemFactory itemFactory) : IFileSystemGraph, IDisposable
+    IFileSystemItemFactory itemFactory) : IFileSystemGraph
 {
     private static MutationToken _token = null!;
-    private readonly Dictionary<FileSystemPath, RootFolderHandle> _rootFolders = [];
 
-    public IFileSystemFolder CreateRootFolder(IFileSystemFolderDefinition definition)
+    public IRootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition)
     {
-        if (_rootFolders.ContainsKey(definition.Path))
-        {
-            throw new InvalidOperationException("Root folder already registered");
-        }
-        
         var newRoot = itemFactory.CreateRootFolder(definition);
-        _rootFolders.Add(definition.Path, newRoot);
         repository.Add(_token, newRoot.Folder);
-        return newRoot.Folder;
-    }
-
-    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveFolderBehaviors behaviors = RemoveFolderBehaviors.None)
-    {
-        if (!_rootFolders.Remove(folderPath, out var rootFolder))
-        {
-            return false;
-        }
-        
-        rootFolder.Disposable.Dispose();
-        repository.Remove(_token, rootFolder.Folder);
-        return true;
+        return new RootFolderHandle(newRoot, this);
     }
 
     public void Move(IFileSystemItem item, IFileSystemFolder newParent, int newIndex)
@@ -140,6 +121,8 @@ internal sealed class FileSystemGraph(
 
     internal static MutationToken GetTestingToken() => _token;
 
+    private void ReleaseRootFolder(IFileSystemFolder folder) => repository.Remove(_token, folder);
+
     private void AddItemInternal(IFileSystemFolder parent, int indexInParent, IFileSystemItem item)
     {
         ToMutable(parent).InsertChildInternal(_token, item, indexInParent);
@@ -178,11 +161,14 @@ internal sealed class FileSystemGraph(
         }
     }
     
-    public void Dispose()
+    private class RootFolderHandle(IRootFolderHandle original, FileSystemGraph owner) : IRootFolderHandle
     {
-        while (_rootFolders.Count > 0)
+        public IFileSystemFolder Folder { get; } = original.Folder;
+        
+        public void Dispose()
         {
-            ReleaseRootFolder(_rootFolders.First().Key);
+            owner.ReleaseRootFolder(Folder);
+            original.Dispose();
         }
     }
 }

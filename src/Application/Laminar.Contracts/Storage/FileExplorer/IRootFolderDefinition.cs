@@ -7,7 +7,7 @@ namespace Laminar.Contracts.Storage.FileExplorer;
 /// <summary>
 /// The definition used to create an <see cref="IFileSystemFolder"/>
 /// </summary>
-public interface IFileSystemFolderDefinition : IDisposable
+public interface IFileSystemFolderDefinition
 {
     /// <summary>
     /// The path at which to create the folder

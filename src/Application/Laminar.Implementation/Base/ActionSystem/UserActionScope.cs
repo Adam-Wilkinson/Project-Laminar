@@ -13,7 +13,7 @@ internal class UserActionScope(
     IServiceProvider serviceProvider)
     : IUserActionScope, IUserActionSessionHost
 {
-    private readonly ActionHistory _history = new(resolver);
+    private readonly ActionHistory _history = new();
     private readonly List<IUserActionSimplifier> _simplifiers = [];
     private readonly List<UserActionScope> _children = [];
 

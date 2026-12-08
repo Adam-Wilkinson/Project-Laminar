@@ -24,6 +24,6 @@ internal readonly struct SeverConnectionAction(
         writableNodeGraph.SeverConnection(OutputConnector, InputConnector);
         return Task.FromResult(IUserActionExecutionOutcome.Success(new EstablishConnectionAction(OutputConnector, InputConnector, writableNodeGraph)));
     }
-
+  
     public override string ToString() => $"Sever connection between {OutputConnector} and {InputConnector}";
 }

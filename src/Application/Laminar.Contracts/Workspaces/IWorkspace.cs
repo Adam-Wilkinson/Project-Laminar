@@ -8,7 +8,7 @@ namespace Laminar.Contracts.Workspaces;
 
 public interface IWorkspace
 {
-    public string Name { get; set; }
+    public string Name { get; }
 
     public IPluginManager PluginManager { get; }
     
@@ -19,6 +19,4 @@ public interface IWorkspace
     public IFileSystemFolder RootFolder { get; }
 
     public IUserActionScope ActionScope { get; }
-
-    public event EventHandler Disposed;
 }

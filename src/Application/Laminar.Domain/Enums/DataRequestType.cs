@@ -1,6 +1,3 @@
-namespace Laminar.Domain.Enums;
+using Laminar.Domain.ValueObjects;
 
-public enum DataRequestType
-{
-    RemoveWorkspaceConfirmation,
-}
+namespace Laminar.Domain.Enums;

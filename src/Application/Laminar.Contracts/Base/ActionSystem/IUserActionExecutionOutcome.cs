@@ -9,26 +9,6 @@ public interface IUserActionExecutionOutcome
     public static IUserActionExecutionOutcome Ineffectual() => new UserActionIneffectual();
     
     public static IUserActionExecutionOutcome Error(Exception exception) =>  new UserActionError(exception);
-
-    public static IUserActionExecutionOutcome Cancelled() => new UserActionCancelled();
-
-    public static IUserActionExecutionOutcome Alternative(IUserAction alternative) => new UserActionAlternative(alternative);
-}
-
-public interface IResolvableError : IUserActionExecutionOutcome
-{
-    public Exception Exception { get; }
-    
-    public Action? OnCancelled { get; init; }
-}
-
-public class ResolvableError<TParam> : IResolvableError
-{
-    public required Func<TParam, IUserActionErrorResolution> Resolve { get; init; }
-
-    public Action? OnCancelled { get; init; }
-
-    public required Exception Exception { get; init; }
 }
 
 public record UserActionSuccess<T>(T ReturnValue, IUserAction InverseAction) : UserActionSuccess(InverseAction)
@@ -41,10 +21,6 @@ public record UserActionSuccess(IUserAction InverseAction) : IUserActionExecutio
     public virtual UserActionResult ToActionResult() => UserActionResult.Success();
 }
 
-public record UserActionAlternative(IUserAction AlternativeAction) : IUserActionExecutionOutcome;
-
 public record UserActionIneffectual : IUserActionExecutionOutcome;
 
 public record UserActionError(Exception Exception) : IUserActionExecutionOutcome;
-
-public record UserActionCancelled : IUserActionExecutionOutcome;

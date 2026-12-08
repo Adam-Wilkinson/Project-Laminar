@@ -6,23 +6,19 @@ using Laminar.Implementation.Workspaces.Actions;
 
 namespace Laminar.Implementation.Workspaces;
 
-public class WorkspaceRootFolderDefinition : IFileSystemFolderDefinition
+public class WorkspaceRootFolderDefinition(
+    FileSystemPath path, 
+    IPersistentDictionary data, 
+    Func<FileSystemPath, ModificationDecision> onRenamed) 
+    : IFileSystemFolderDefinition
 {
-    public FileSystemPath Path { get; }
-    
-    public IPersistentDictionary? Data { get; }
-    
-    public IUserAction DeleteAction { get; } = new RemoveWorkspaceAction()
+    public FileSystemPath Path { get; } = path;
 
-    public ModificationDecision OnRenamed(FileSystemPath newPath)
-    {
-        
-    }
+    public IPersistentDictionary? Data { get; } = data;
+
+    public IUserAction DeleteAction { get; } = new RemoveWorkspaceAction(path);
+
+    public ModificationDecision OnRenamed(FileSystemPath newPath) => onRenamed(newPath);
 
     public FileSystemItemStatus DefaultStatus => FileSystemItemStatus.Ok;
-    
-    public void Dispose()
-    {
-        throw new NotImplementedException();
-    }
 }

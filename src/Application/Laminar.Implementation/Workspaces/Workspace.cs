@@ -23,10 +23,10 @@ namespace Laminar.Implementation.Workspaces;
 internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposable
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly IFileSystemGraph _fileSystemGraph;
     private readonly IDataOnDisk<IPersistentDictionary> _persistentData;
     private readonly IExceptionHandler _exceptionHandler;
-
+    private readonly IRootFolderHandle _rootFolderHandle;
+    
     private bool _isDisposed;
     
     public Workspace(
@@ -39,7 +39,6 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
-        _fileSystemGraph = graph;
         _exceptionHandler = exceptionHandler;
         ActionScope = userActionManager.GetScope(Random.Shared.Next().ToString());
         if (workspaceFilePath.Parent is not { } rootFolderPath) 
@@ -53,18 +52,16 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         _persistentData = persistentDataManager.GetDataOnDisk<IPersistentDictionary>(workspaceFilePath,
                 new JsonPersistentDataTranscoder(null!));
         
-        RootFolder = graph.CreateRootFolder(new WorkspaceRootFolderDefinition(rootFolderPath,
-            _persistentData.Data["FileSystemState"].GetOrCreateCollection<IPersistentDictionary>()));
-        RootFolder.Deleted += RootFolderOnDeleted;
+        _rootFolderHandle = graph.CreateRootFolder(
+            new WorkspaceRootFolderDefinition(rootFolderPath,
+            _persistentData.Data["FileSystemState"].GetOrCreateCollection<IPersistentDictionary>(),
+            OnFolderRenamed));
+
+        Name = RootFolder.UserFriendlyName;
         _ = RunBackgroundStartup();
     }
 
-    private void RootFolderOnDeleted(object? sender, EventArgs e)
-    {
-        Dispose();
-    }
-
-    public required string Name { get; set => SetField(ref field, value); }
+    public string Name { get; private set => SetField(ref field, value); }
     
     public IPluginManager PluginManager => field ??= ActivatorUtilities.CreateInstance<PluginManager>(_serviceProvider, this); 
     
@@ -74,7 +71,7 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
 
     public IUserActionScope ActionScope { get; }
 
-    public IFileSystemFolder RootFolder { get; }
+    public IFileSystemFolder RootFolder => _rootFolderHandle.Folder;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -89,8 +86,7 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
     {
         if (_isDisposed) return;
         _isDisposed = true;
-        RootFolder.Deleted -= RootFolderOnDeleted;
-        _fileSystemGraph.ReleaseRootFolder(RootFolder.Path);
+        _rootFolderHandle.Dispose();
         _persistentData.Dispose();
     }
     
@@ -135,5 +131,11 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         {
             RootFolder.NotificationManager.AddNotification(new PluginNotFoundNotification(versionedPluginId));
         }
+    }
+
+    private ModificationDecision OnFolderRenamed(FileSystemPath newPath)
+    {
+        Name = newPath.NameAndExtension;
+        return ModificationDecision.Proceed;
     }
 }

@@ -4,10 +4,11 @@ namespace Laminar.Implementation.Base.ActionSystem;
 
 internal sealed class ActionHistoryEvent
 {
-    private IUserAction _nextAction;
-    private IActionContext _context;
-    private ActionHistoryTraversalType _nextExpectedTraversalType;
+    private readonly IActionContext _context;
     private readonly IReadOnlyList<ActionHistoryEventParticipant> _participants;
+    
+    private IUserAction _nextAction;
+    private ActionHistoryTraversalType _nextExpectedTraversalType;
 
     public ActionHistoryEvent(IUserAction originalAction,
         IActionContext context,
@@ -22,7 +23,7 @@ internal sealed class ActionHistoryEvent
 
     public bool IsExecutable { get; private set; } = true;
     
-    public async Task<UserActionResult> Traverse(ActionHistoryTraversalType type, IUserActionResolver resolver)
+    public async Task<UserActionResult> Traverse(ActionHistoryTraversalType type)
     {
         if (!IsExecutable)
         {
@@ -49,7 +50,7 @@ internal sealed class ActionHistoryEvent
 
         if (rollingResult.Succeeded)
         {
-            var actionOutcome = await resolver.Resolve(_nextAction, _context);
+            var actionOutcome = await _nextAction.Execute(_context);
             switch (actionOutcome)
             {
                 case UserActionSuccess success:
@@ -59,8 +60,11 @@ internal sealed class ActionHistoryEvent
                 case UserActionError error:
                     rollingResult.Merge(UserActionResult.Error(error.Exception));
                     break;
+                case UserActionIneffectual:
+                    IsExecutable = false;
+                    return UserActionResult.Success();
                 default:
-                    rollingResult.Merge(UserActionResult.Error(new InvalidOperationException($"Invalid resoled action outcome: {actionOutcome}")));
+                    rollingResult.Merge(UserActionResult.Error(new InvalidOperationException($"Invalid resolved action outcome: {actionOutcome}")));
                     break;
             }
         }

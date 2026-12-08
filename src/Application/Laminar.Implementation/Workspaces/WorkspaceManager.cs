@@ -20,25 +20,28 @@ internal sealed class WorkspaceManager(
 {
     private const string WorkspaceFileName = ".laminar.workspace";
     private static readonly FileSystemPath DefaultWorkspace = DataLocations.RoamingDataFolder.ChildPath("Default").ChildPath(WorkspaceFileName);
-
+    
+    private readonly Dictionary<FileSystemPath, IWorkspace> _workspaceDictionary = [];
     private readonly IPersistentValue<List<FileSystemPath>> _workspacePaths = dataManager
         .GetDataStore(DataStoreKey.PersistentData)
         ["Workspaces"].GetValueOrInitialize<List<FileSystemPath>>([DefaultWorkspace]);
+
+    private IUserActionScope ActionScope => field ??= userActionManager
+        .GetScope(IFileBrowser.ActionScopeKey)
+        .AddContextDependency(new WorkspaceActionDependencies(this, _workspacePaths));
     
     private IDisposable? _workspacesSubscription; 
 
     public IReadOnlyObservableList<IWorkspace> Workspaces => field ??= CreateWorkspaces();
 
     public Task<UserActionResult> AddWorkspace(FileSystemPath workspacePath)
-        => userActionManager.GetScope(IFileBrowser.ActionScopeKey).ExecuteAction(new CreateWorkspaceAction(_workspacePaths, workspacePath));
+        => ActionScope.ExecuteAction(new CreateWorkspaceAction(workspacePath));
 
     public Task<UserActionResult> RemoveWorkspace(FileSystemPath workspacePath)
-        => userActionManager.GetScope(IFileBrowser.ActionScopeKey).ExecuteAction(new RemoveWorkspaceAction(_workspacePaths, workspacePath));
-    
-    private void PluginManagerOnPluginChanged(object? sender, PluginChangedEventArgs e)
-    {
-        PluginChanged?.Invoke(sender, e);
-    }
+        => ActionScope.ExecuteAction(new RemoveWorkspaceAction(workspacePath));
+
+    public IWorkspace? TryGetWorkspace(FileSystemPath workspacePath)
+        => _workspaceDictionary.TryGetValue(workspacePath, out var workspace) ? workspace : null;
 
     public event PluginChangedEventHandler? PluginChanged;
 
@@ -55,13 +58,18 @@ internal sealed class WorkspaceManager(
         return workspaces;
     }
 
+    private void PluginManagerOnPluginChanged(object? sender, PluginChangedEventArgs e) 
+        => PluginChanged?.Invoke(sender, e);
+    
     private void OnWorkspaceAdded(IWorkspace workspace)
     {
+        _workspaceDictionary[workspace.RootFolder.Path] = workspace;
         workspace.PluginManager.InstalledPlugins.Changed += PluginManagerOnPluginChanged;
     }
 
     private void OnWorkspaceRemoved(IWorkspace workspace)
     {
+        _workspaceDictionary.Remove(workspace.RootFolder.Path);
         workspace.PluginManager.InstalledPlugins.Changed -= PluginManagerOnPluginChanged;
         (workspace as IDisposable)?.Dispose();
     }

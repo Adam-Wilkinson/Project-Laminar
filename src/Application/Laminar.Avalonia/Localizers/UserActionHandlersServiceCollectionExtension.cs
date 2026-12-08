@@ -9,7 +9,7 @@ internal static class UserActionHandlersServiceCollectionExtension
     extension(IServiceCollection collection)
     {
         public IServiceCollection AddLocalizers() => collection
-            .AddSingleton<IUserActionErrorResolver, UserPromptErrorResolver>()
+            .AddSingleton<IUserActionDataRetriever, UserPromptDataRetriever>()
             .AddSingleton<IExceptionSink, UserPromptExceptionSink>()
             .AddSingleton<IExceptionSink, LogExceptionSink>();
     }

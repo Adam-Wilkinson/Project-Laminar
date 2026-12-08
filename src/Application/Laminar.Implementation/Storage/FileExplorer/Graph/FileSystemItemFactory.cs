@@ -1,7 +1,6 @@
 using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.ValueObjects;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laminar.Implementation.Storage.FileExplorer.Graph;
@@ -15,11 +14,8 @@ internal sealed class FileSystemItemFactory(IServiceProvider provider, IEncodabl
     public IFileSystemFolder CreateFolder(IFileSystemFolder parent, string name) 
         => CreateFolderInternal(parent, CreatePersistentData(name, true));
 
-    public RootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition)
-    {
-        var rootFolder = ActivatorUtilities.CreateInstance<FileSystemRootFolder>(provider, definition);
-        return new RootFolderHandle(rootFolder, definition, rootFolder);
-    }
+    public IRootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition) 
+        => new RootFolderHandle(ActivatorUtilities.CreateInstance<FileSystemRootFolder>(provider, definition));
 
     public IFileSystemItem CreateFromPersistentData(IFileSystemFolder parent, IPersistentDictionary persistentDictionary)
     {
@@ -47,4 +43,14 @@ internal sealed class FileSystemItemFactory(IServiceProvider provider, IEncodabl
     
     private FileSystemFile CreateFileInternal(IFileSystemFolder parent, IPersistentDictionary persistentDictionary)
         =>  ActivatorUtilities.CreateInstance<FileSystemFile>(provider, parent, persistentDictionary);
+
+    private class RootFolderHandle(FileSystemRootFolder folder) : IRootFolderHandle
+    {
+        public IFileSystemFolder Folder { get; } = folder;
+        
+        public void Dispose()
+        {
+            folder.Dispose();
+        }
+    }
 }

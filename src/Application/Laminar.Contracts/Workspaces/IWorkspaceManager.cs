@@ -13,5 +13,7 @@ public interface IWorkspaceManager
     
     public Task<UserActionResult> RemoveWorkspace(FileSystemPath workspacePath);
 
+    public IWorkspace? TryGetWorkspace(FileSystemPath workspacePath);
+    
     public event PluginChangedEventHandler? PluginChanged;
 }

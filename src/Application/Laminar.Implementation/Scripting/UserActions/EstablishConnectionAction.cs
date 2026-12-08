@@ -17,6 +17,11 @@ internal readonly struct EstablishConnectionAction(
     
     public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
+        if (writableNodeGraph.ConnectionExists(InputConnector, OutputConnector, out _))
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Ineffectual());
+        }
+        
         if (!OutputConnector.CanConnectTo(InputConnector) && !InputConnector.CanConnectTo(OutputConnector))
         {
             return Task.FromResult(IUserActionExecutionOutcome.Error(new CouldNotConnectException(OutputConnector, InputConnector)));
@@ -45,7 +50,7 @@ internal readonly struct EstablishConnectionAction(
         }
         
         totalRequiredActions.Add(this);
-        return Task.FromResult(IUserActionExecutionOutcome.Alternative(new CompoundAction(totalRequiredActions)));
+        return new CompoundAction(totalRequiredActions).Execute(context);
     }
 
     public override string ToString() => $"Establish Connection: {OutputConnector} -> {InputConnector}";

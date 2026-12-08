@@ -2,7 +2,7 @@ using Laminar.Contracts.Base.ActionSystem;
 
 namespace Laminar.Implementation.Base.ActionSystem;
 
-internal class ActionHistory(IUserActionResolver resolver)
+internal class ActionHistory
 {
     private readonly List<ActionHistoryEvent> _events = [];
     
@@ -26,7 +26,7 @@ internal class ActionHistory(IUserActionResolver resolver)
             return UserActionResult.Error(new ArgumentOutOfRangeException(nameof(traversalType)));
         }
         
-        var result = await toExecute.Traverse(traversalType, resolver);
+        var result = await toExecute.Traverse(traversalType);
         if (result.Succeeded)
         {
             CursorPosition += traversalType.Increment;

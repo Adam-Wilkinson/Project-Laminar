@@ -22,7 +22,7 @@ internal readonly struct InstallPluginAction(VersionedPluginId pluginId, PluginA
 
         if (currentVersion is not null)
         {
-            return IUserActionExecutionOutcome.Alternative(new CompoundAction(new UninstallPluginAction(), this));
+            return await new CompoundAction(new UninstallPluginAction(), this).Execute(context);
         }
         
         if (!(await pluginSource.InstallPlugin(pluginId, dependencies.Workspace)).TryGetResult(out var newPlugin, out var ex))

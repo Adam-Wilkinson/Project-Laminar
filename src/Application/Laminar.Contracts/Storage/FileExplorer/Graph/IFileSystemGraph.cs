@@ -10,9 +10,7 @@ namespace Laminar.Contracts.Storage.FileExplorer.Graph;
 /// </summary>
 public interface IFileSystemGraph
 {
-    public IFileSystemFolder CreateRootFolder(IFileSystemFolderDefinition definition);
-    
-    public bool ReleaseRootFolder(FileSystemPath folderPath, RemoveFolderBehaviors behaviors = RemoveFolderBehaviors.None);
+    public IRootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition);
     
     /// <summary>
     /// Moves an item from one place within the tree to another

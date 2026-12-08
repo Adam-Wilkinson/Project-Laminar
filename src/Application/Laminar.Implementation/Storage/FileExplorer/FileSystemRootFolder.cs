@@ -11,13 +11,9 @@ namespace Laminar.Implementation.Storage.FileExplorer;
 
 internal class FileSystemRootFolder : FileSystemFolder, IDeleteActionOverride, IDisposable
 {
-    private const string InfoFileName = ".laminar.data";
-    private readonly IFileSystem _fileSystem;
     private readonly IFileSystemMonitor _fileSystemMonitor;
     private readonly IFileSystemFolderDefinition _definition;
-    // private readonly IDataOnDisk<IPersistentDictionary> _persistentDataOnDisk;
     
-    // private FileSystemPath _path;
     private IDisposable _currentMonitor;
     private bool _isDisposed;
 
@@ -30,31 +26,11 @@ internal class FileSystemRootFolder : FileSystemFolder, IDeleteActionOverride, I
         : base(definition.Data ?? dataFactory.GetEncodableData<IPersistentDictionary>(), fileSystem, graph)
     {
         _definition = definition;
-        _fileSystem = fileSystem;
         _fileSystemMonitor = monitor;
-        // _persistentDataOnDisk = persistentDataManager.GetDataOnDisk(path.ChildPath(InfoFileName), new JsonPersistentDataTranscoder(null!), persistentData);
         _currentMonitor = monitor.StartMonitoring(this);
 
         Refresh();
     }
-    
-    // public FileSystemRootFolder(
-    //     FileSystemPath path, 
-    //     IPersistentDictionary persistentData,
-    //     IFileSystem fileSystem,
-    //     IPersistentDataManager persistentDataManager,
-    //     IFileSystemMonitor monitor,
-    //     IFileSystemGraph graph) 
-    //     : base(persistentData, fileSystem, graph)
-    // {
-    //     _path = path;
-    //     _fileSystem = fileSystem;
-    //     _fileSystemMonitor = monitor;
-    //     _persistentDataOnDisk = persistentDataManager.GetDataOnDisk(path.ChildPath(InfoFileName), new JsonPersistentDataTranscoder(null!), persistentData);
-    //     _currentMonitor = monitor.StartMonitoring(this, [ _persistentDataOnDisk.Location ]);
-    //
-    //     Refresh();
-    // }
 
     public override FileSystemPath Path => _definition.Path;
     
@@ -81,7 +57,6 @@ internal class FileSystemRootFolder : FileSystemFolder, IDeleteActionOverride, I
     {
         if (_isDisposed) return;
         _isDisposed = true;
-        _definition.Dispose();
         _currentMonitor.Dispose();
     }
 

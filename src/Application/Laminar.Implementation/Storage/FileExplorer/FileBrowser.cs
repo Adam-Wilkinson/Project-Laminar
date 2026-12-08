@@ -13,20 +13,19 @@ internal class FileBrowser(
     IUserActionManager actionManager, 
     IFileSystemGraph graph, 
     IFileSystemCommandService commandService,
-    IFileSystem fileSystem) : IFileBrowser
+    IFileSystem fileSystem) : IFileBrowser, IDisposable
 {
-    private readonly FileBrowserActionDependencies _actionDependencies = new()
-    {
-        FileSystem = fileSystem,
-        Graph = graph,
-        CommandService = commandService,
-        RecyclingBin = graph.CreateRootFolder(new RecyclingBinDefinition())
-    };
+    private readonly IRootFolderHandle _recyclingBinHandle = graph.CreateRootFolder(new RecyclingBinDefinition());
 
-    public IUserActionScope ActionScope => field ??=
-        actionManager
-            .GetScope(IFileBrowser.ActionScopeKey, new StorageActionSimplifier())
-            .AddContextDependency(_actionDependencies);
+    public IUserActionScope ActionScope => field ??= actionManager
+        .GetScope(IFileBrowser.ActionScopeKey, new StorageActionSimplifier())
+        .AddContextDependency(new FileBrowserActionDependencies
+        {
+            FileSystem = fileSystem,
+            Graph = graph,
+            CommandService = commandService,
+            RecyclingBin = _recyclingBinHandle.Folder
+        });
     
     public Task<UserActionResult> Add(string itemName, IFileSystemFolder parent, int indexInParent, FileSystemItemType type)
         => ActionScope.ExecuteAction(new AddStorageItemAction(itemName, parent, indexInParent, type));
@@ -56,14 +55,15 @@ internal class FileBrowser(
 
         public FileSystemItemStatus DefaultStatus => FileSystemItemStatus.Deleted;
 
-        public void Dispose()
-        {
-        }
-        
         private class DeleteRecyclingBinAction : IUserAction
         {
             public Task<IUserActionExecutionOutcome> Execute(IActionContext context) =>
                 Task.FromResult(IUserActionExecutionOutcome.Error(new Exception("Cannot delete the recycling bin")));
         }
+    }
+
+    public void Dispose()
+    {
+        _recyclingBinHandle.Dispose();
     }
 }
