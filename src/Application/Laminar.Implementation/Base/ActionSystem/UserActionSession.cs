@@ -3,20 +3,19 @@ using Laminar.Contracts.Base.ActionSystem;
 namespace Laminar.Implementation.Base.ActionSystem;
 
 internal class UserActionSession(
-    IUserActionSessionHost owner, 
-    IUserActionResolver resolver,
+    IUserActionSessionHost owner,
     IActionContext context) : IUserActionSession
 {
     private readonly Stack<IUserAction> _undoStack = [];
 
     public async Task Pop()
     {
-        await resolver.Resolve(_undoStack.Pop(), context);
+        await _undoStack.Pop().Execute(context);
     }
 
     public async Task<IUserActionExecutionOutcome> ExecuteAction(IUserAction action)
     {
-        var result = await resolver.Resolve(action, context);
+        var result = await action.Execute(context);
 
         if (result is UserActionSuccess { InverseAction: { } inverse })
         {

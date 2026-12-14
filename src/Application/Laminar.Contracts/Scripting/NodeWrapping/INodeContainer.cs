@@ -23,7 +23,7 @@ public interface INodeContainer : IDisposable
     
     public IEncodableData PersistentData { get; }
     
-    public NotificationManager Notifications { get; }
+    public INotifications Notifications { get; }
 
     public IRuntimeNodeInstance? RuntimeNode { get; }
 }

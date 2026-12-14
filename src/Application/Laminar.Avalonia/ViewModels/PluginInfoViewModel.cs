@@ -49,6 +49,11 @@ public partial class PluginInfoViewModel : ViewModelBase, IVersioningHost, ISetV
             _ = SetTargetVersion(newVersion);
         }));
 
+        if (workspaceManager.Workspaces.Any(x => x.PluginManager.InstalledPlugins.GetPluginVersion(info.Id) is not null))
+        {
+            OnInstalledVersionsChanged();
+        }
+
         _pluginInfo.LatestVersion.Changed += LatestVersionChanged;
         SetVersionType = ComputeChangeVersionType();
     }

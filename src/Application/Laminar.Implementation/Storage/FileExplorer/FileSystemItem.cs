@@ -28,7 +28,9 @@ internal abstract class FileSystemItem : IMutableFileSystemItem
         _graph = graph;
         PersistentStorage = persistentData;
 
-        Name = PersistentStorage[IFileSystemItemFactory.PersistenceNameKey].GetValue<string>()
+        var nameDataPoint = PersistentStorage[IFileSystemItemFactory.PersistenceNameKey];
+        
+        Name = nameDataPoint.GetValue<string>()
             .TryGetResult(out var result, out var error)
             ? result
             : throw new InvalidOperationException("Unable to get name of storage item", error);
@@ -71,8 +73,10 @@ internal abstract class FileSystemItem : IMutableFileSystemItem
     }
 
     public virtual bool IsEffectivelyEnabled => IsEnabled && (ParentFolder is null || ParentFolder.IsEffectivelyEnabled);
-    
-    public NotificationManager NotificationManager { get; } = new();
+
+    protected NotificationManager NotificationManager { get; } = new();
+
+    public INotifications Notifications => NotificationManager.Notifications;
     
     public IFileSystemFolder? ParentFolder { get; private set; }
     
@@ -102,11 +106,19 @@ internal abstract class FileSystemItem : IMutableFileSystemItem
     public void SetParentInternal(FileSystemGraph.MutationToken _, IFileSystemFolder newParent) => SetParent(newParent);
     
     public void SetStatusInternal(FileSystemGraph.MutationToken _, FileSystemItemStatus newStatus) => SetStatus(newStatus);
-
+    
     protected virtual void SetStatus(FileSystemItemStatus newStatus)
     {
         _status = newStatus;
-        _effectiveStatus.Value = ParentFolder is null ? _status : _status | newStatus;   
+        var newEffectiveStatus = ParentFolder is null ? _status : _status | newStatus;
+        if (_effectiveStatus.Value == newEffectiveStatus) return;
+        _effectiveStatus.Value = newEffectiveStatus;
+        OnStatusChanged(newEffectiveStatus);
+    }
+
+    protected virtual void OnStatusChanged(FileSystemItemStatus newStatus)
+    {
+        
     }
 
     internal void OnParentStatusChanged(FileSystemItemStatus newStatus) => _effectiveStatus.Value = _status | newStatus;

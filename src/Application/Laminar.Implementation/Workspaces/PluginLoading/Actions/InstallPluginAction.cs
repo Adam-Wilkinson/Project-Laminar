@@ -1,13 +1,19 @@
 using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Domain.Exceptions;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Base.ActionSystem;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading.Actions;
 
-internal readonly struct InstallPluginAction(VersionedPluginId pluginId, PluginActionDependencies dependencies) : IUserAction
+internal readonly struct InstallPluginAction(VersionedPluginId pluginId) : IUserAction
 {
     public async Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
+        if (context.TryGetRegisteredDependency<PluginActionDependencies>() is not { } dependencies)
+        {
+            return IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(PluginActionDependencies), this));
+        }
+        
         using var _ = dependencies.UserInstalledPluginsById.CreateModificationScope();
         var currentVersion = dependencies.Workspace.PluginManager.InstalledPlugins.GetPluginVersion(pluginId.Name);
         if (currentVersion is { } installedPluginVersion && installedPluginVersion == pluginId.Version)
@@ -22,7 +28,7 @@ internal readonly struct InstallPluginAction(VersionedPluginId pluginId, PluginA
 
         if (currentVersion is not null)
         {
-            return await new CompoundAction(new UninstallPluginAction(), this).Execute(context);
+            return await new CompoundAction(new UninstallPluginAction(pluginId.Name), this).Execute(context);
         }
         
         if (!(await pluginSource.InstallPlugin(pluginId, dependencies.Workspace)).TryGetResult(out var newPlugin, out var ex))
@@ -31,6 +37,6 @@ internal readonly struct InstallPluginAction(VersionedPluginId pluginId, PluginA
         }
 
         dependencies.UserInstalledPluginsById.Add(pluginId.Name, newPlugin);
-        return IUserActionExecutionOutcome.Success(new UninstallPluginAction(pluginId.Name, dependencies));
+        return IUserActionExecutionOutcome.Success(new UninstallPluginAction(pluginId.Name));
     }
 }

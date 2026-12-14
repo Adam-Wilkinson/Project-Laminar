@@ -39,7 +39,7 @@ internal sealed class ActionHistoryEvent
         var rollingResult = UserActionResult.Success();
         foreach (var participant in _participants)
         {
-            rollingResult.Merge(await participant.Traverse(type));
+            rollingResult.Merge(await participant.Traverse(type, false));
             if (!rollingResult.Succeeded)
             {
                 break;
@@ -73,7 +73,7 @@ internal sealed class ActionHistoryEvent
         IsExecutable = false;
         for (var i = 0; i < progressThroughParticipants; i++)
         {
-            rollingResult.Merge(await _participants[i].Traverse(type));
+            rollingResult.Merge(await _participants[i].Traverse(type.Reverse, true));
         }
 
         return rollingResult;

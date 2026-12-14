@@ -1,5 +1,6 @@
 using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Contracts.Storage.FileExplorer;
+using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Contracts.Workspaces;
 using Laminar.Contracts.Workspaces.PluginLoading;
@@ -15,6 +16,7 @@ namespace Laminar.Implementation.Workspaces;
 internal sealed class WorkspaceManager(
     IPersistentDataManager dataManager,
     IUserActionManager userActionManager,
+    IFileSystem fileSystem,
     IServiceProvider serviceProvider) 
     : IWorkspaceManager, IDisposable
 {
@@ -28,7 +30,7 @@ internal sealed class WorkspaceManager(
 
     private IUserActionScope ActionScope => field ??= userActionManager
         .GetScope(IFileBrowser.ActionScopeKey)
-        .AddContextDependency(new WorkspaceActionDependencies(this, _workspacePaths));
+        .AddContextDependency(new WorkspaceActionDependencies(this, _workspacePaths, fileSystem));
     
     private IDisposable? _workspacesSubscription; 
 
@@ -59,18 +61,36 @@ internal sealed class WorkspaceManager(
     }
 
     private void PluginManagerOnPluginChanged(object? sender, PluginChangedEventArgs e) 
-        => PluginChanged?.Invoke(sender, e);
+        => PluginChanged?.Invoke(this, e);
     
     private void OnWorkspaceAdded(IWorkspace workspace)
     {
         _workspaceDictionary[workspace.RootFolder.Path] = workspace;
         workspace.PluginManager.InstalledPlugins.Changed += PluginManagerOnPluginChanged;
+        foreach (var plugin in workspace.PluginManager.InstalledPlugins)
+        {
+            PluginChanged?.Invoke(this, new PluginChangedEventArgs
+            {
+                ChangedWorkspace = workspace,
+                ChangeType = PluginChangedType.Added,
+                PluginId = plugin
+            });
+        }
     }
 
     private void OnWorkspaceRemoved(IWorkspace workspace)
     {
         _workspaceDictionary.Remove(workspace.RootFolder.Path);
         workspace.PluginManager.InstalledPlugins.Changed -= PluginManagerOnPluginChanged;
+        foreach (var plugin in workspace.PluginManager.InstalledPlugins)
+        {
+            PluginChanged?.Invoke(this, new PluginChangedEventArgs
+            {
+                ChangedWorkspace = workspace,
+                ChangeType = PluginChangedType.Removed,
+                PluginId = plugin
+            });
+        }
         (workspace as IDisposable)?.Dispose();
     }
 }

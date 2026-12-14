@@ -4,13 +4,12 @@ using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Contracts.Workspaces;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Base.UserInterface;
-using Laminar.Implementation.Scripting.Notifications;
 using Laminar.PluginFramework;
 using Laminar.PluginFramework.UserInterface.UserInterfaceDefinitions;
 
 namespace Laminar.Implementation.Scripting.NodeWrapping;
 
-internal class NodeFactory(IEncodableDataFactory dataFactory, IExceptionHandler exceptionHandler) : INodeFactory
+internal sealed class NodeFactory(IEncodableDataFactory dataFactory, IExceptionHandler exceptionHandler) : INodeFactory
 {
     public const string PluginVersionKey = "plugin-version";
     public const string PluginKey = "plugin";
@@ -29,7 +28,7 @@ internal class NodeFactory(IEncodableDataFactory dataFactory, IExceptionHandler 
             Definition = new EditableLabel()
         }, null);
 
-        return new NodeContainer(nodeDescriptor, nameRow, persistentDictionary, host.PluginManager, exceptionHandler);
+        return new NodeContainer(nodeDescriptor, nameRow, persistentDictionary, host, exceptionHandler);
     }
 
     public INodeContainer FromDescriptor(NodeDescriptor descriptor, IWorkspace host)

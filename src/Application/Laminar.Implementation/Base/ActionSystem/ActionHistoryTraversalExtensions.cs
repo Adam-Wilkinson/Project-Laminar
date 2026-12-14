@@ -12,8 +12,12 @@ internal static class ActionHistoryTraversalExtensions
         /// </summary>
         /// <param name="traversalType">The direction in which to search</param>
         /// <param name="targetEvent">The event to move past</param>
+        /// <param name="executeFinalEvent">A flag indicating whether the last event traversed should be executed</param>
         /// <returns>The result of executing all the actions</returns>
-        public async Task<UserActionResult> MovePastEvent(ActionHistoryTraversalType traversalType, ActionHistoryEvent targetEvent)
+        public async Task<UserActionResult> MovePastEvent(
+            ActionHistoryTraversalType traversalType, 
+            ActionHistoryEvent targetEvent,
+            bool executeFinalEvent)
         {
             if (history.GetNext(traversalType) is not { } firstEvent)
             {
@@ -23,11 +27,16 @@ internal static class ActionHistoryTraversalExtensions
             var rollingResult = UserActionResult.Success();
             while (history.GetNext(traversalType) is { } currentEvent)
             {
-                rollingResult.Merge(await history.ShiftCursor(traversalType));
+                if (executeFinalEvent || currentEvent != targetEvent)
+                {
+                    rollingResult.Merge(await currentEvent.Traverse(traversalType)); 
+                }
+                
+                history.ShiftCursor(traversalType);
 
                 if (!rollingResult.Succeeded)
                 {
-                    rollingResult.Merge(await history.MovePastEvent(traversalType.Reverse, firstEvent));
+                    rollingResult.Merge(await history.MovePastEvent(traversalType.Reverse, firstEvent, true));
                     return rollingResult;
                 }
             
@@ -51,7 +60,7 @@ internal static class ActionHistoryTraversalExtensions
             var result = UserActionResult.Success();
             while (history.GetNext(traversalType) is { } currentEvent)
             {
-                result.Merge(await history.ShiftCursor(traversalType));
+                result.Merge(await currentEvent.Traverse(traversalType));
                 if (currentEvent.IsExecutable)
                 {
                     return result;

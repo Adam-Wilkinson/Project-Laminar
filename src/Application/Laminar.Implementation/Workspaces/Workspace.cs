@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using Laminar.Contracts.Base;
 using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Contracts.Scripting;
 using Laminar.Contracts.Scripting.NodeWrapping;
@@ -10,10 +9,10 @@ using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Contracts.Workspaces;
 using Laminar.Contracts.Workspaces.PluginLoading;
+using Laminar.Domain.Notifications;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Scripting;
 using Laminar.Implementation.Scripting.NodeWrapping;
-using Laminar.Implementation.Storage.FileExplorer.Notifications;
 using Laminar.Implementation.Storage.PersistentData;
 using Laminar.Implementation.Workspaces.PluginLoading;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,8 +23,8 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly IDataOnDisk<IPersistentDictionary> _persistentData;
-    private readonly IExceptionHandler _exceptionHandler;
     private readonly IRootFolderHandle _rootFolderHandle;
+    private readonly NotificationManager _notificationManager = new();
     
     private bool _isDisposed;
     
@@ -34,15 +33,13 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         IFileSystemGraph graph,
         IFileSystem fileSystem,
         IPersistentDataManager persistentDataManager,
-        IExceptionHandler exceptionHandler,
         IUserActionManager userActionManager,
         IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
-        _exceptionHandler = exceptionHandler;
         ActionScope = userActionManager.GetScope(Random.Shared.Next().ToString());
         if (workspaceFilePath.Parent is not { } rootFolderPath) 
-            throw new InvalidOperationException("Workspace file does not have a parent");
+            throw new InvalidOperationException("Workspace file does not have a parent folder");
 
         if (!fileSystem.Exists(rootFolderPath))
         {
@@ -55,16 +52,19 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         _rootFolderHandle = graph.CreateRootFolder(
             new WorkspaceRootFolderDefinition(rootFolderPath,
             _persistentData.Data["FileSystemState"].GetOrCreateCollection<IPersistentDictionary>(),
+            _notificationManager.Notifications,
             OnFolderRenamed));
 
         Name = RootFolder.UserFriendlyName;
-        _ = RunBackgroundStartup();
+        PluginManager = ActivatorUtilities.CreateInstance<PluginManager>(serviceProvider, this,
+            _persistentData.Data["required-plugins"].GetOrCreateCollection<IPersistentList>());
+        _notificationManager.AddChild(PluginManager.Notifications);
     }
 
     public string Name { get; private set => SetField(ref field, value); }
-    
-    public IPluginManager PluginManager => field ??= ActivatorUtilities.CreateInstance<PluginManager>(_serviceProvider, this); 
-    
+
+    public IPluginManager PluginManager { get; }
+
     public IScriptingFactory ScriptingFactory => field ??= ActivatorUtilities.CreateInstance<ScriptingFactory>(_serviceProvider, this); 
     
     public ILoadedNodeManager NodeManager => field ??= ActivatorUtilities.CreateInstance<LoadedNodeManager>(_serviceProvider, this);
@@ -88,49 +88,7 @@ internal sealed class Workspace : IWorkspace, INotifyPropertyChanged, IDisposabl
         _isDisposed = true;
         _rootFolderHandle.Dispose();
         _persistentData.Dispose();
-    }
-    
-    private async Task RunBackgroundStartup()
-    {
-        foreach (var pluginData in _persistentData.Data["required-plugins"].GetOrCreateCollection<IPersistentList>())
-        {
-            try
-            {
-                await InstallPluginFromData(pluginData);
-            }
-            catch (Exception ex)
-            {
-                await _exceptionHandler.OnExceptionAsync(ex);
-            }
-        }
-    }
-
-    private async Task InstallPluginFromData(IPersistentDataPoint requiredPlugin)
-    {
-        var pluginInfo = requiredPlugin.GetOrCreateCollection<IPersistentDictionary>();
-        if (!pluginInfo["id"].GetValue<string>().TryGetResult(out var pluginId, out var idError))
-        {
-            await _exceptionHandler.OnExceptionAsync(new Exception("Unable to get plugin id", idError));
-            return;
-        }
-        
-        if (!pluginInfo["version"].GetValue<SemanticVersion>().TryGetResult(out var version, out var versionError))
-        {
-            await _exceptionHandler.OnExceptionAsync(new Exception("Unable to get plugin version", versionError));
-            return;
-        }
-        
-        var versionedPluginId = new VersionedPluginId(pluginId.Value, version.Value); 
-        bool loadedPlugin;
-        using (var _ = RootFolder.NotificationManager.AddNotification(new LoadingRequiredPluginNotification(versionedPluginId)))
-        {
-            loadedPlugin = await PluginManager.EnsurePluginInstalled(versionedPluginId);
-        }
-        
-        if (!loadedPlugin)
-        {
-            RootFolder.NotificationManager.AddNotification(new PluginNotFoundNotification(versionedPluginId));
-        }
+        _notificationManager.Dispose();
     }
 
     private ModificationDecision OnFolderRenamed(FileSystemPath newPath)

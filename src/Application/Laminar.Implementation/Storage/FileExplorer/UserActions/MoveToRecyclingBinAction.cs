@@ -12,7 +12,7 @@ internal readonly struct MoveToRecyclingBinAction(IFileSystemItem item)
     
     public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
-        if (context.TryGetRegisteredDependencies<FileBrowserActionDependencies>() is not { } dependencies)
+        if (context.TryGetRegisteredDependency<FileBrowserActionDependencies>() is not { } dependencies)
         {
             return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(FileBrowserActionDependencies), this)));
         }

@@ -3,6 +3,7 @@ using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
+using Laminar.Domain.Notifications;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Storage.FileExplorer.UserActions;
 using static Laminar.Domain.DataManagement.DataLocations;
@@ -51,6 +52,10 @@ internal class FileBrowser(
 
         public IUserAction DeleteAction => new DeleteRecyclingBinAction();
 
+        public InitializationFlags InitializationFlags => InitializationFlags.CreateIfMissing;
+        
+        public INotifications? AdditionalNotifications => null;
+        
         public ModificationDecision OnRenamed(FileSystemPath newPath) => ModificationDecision.Cancel;
 
         public FileSystemItemStatus DefaultStatus => FileSystemItemStatus.Deleted;

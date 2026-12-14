@@ -12,7 +12,7 @@ internal sealed class ErrorCreatingNodeNotification(string nodeName)
         Data = nodeName
     };
     
-    public event EventHandler? NotificationResolved;
+    public event EventHandler? NotificationResolved { add { } remove { } }
     
     public void Dispose()
     {

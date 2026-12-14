@@ -14,26 +14,54 @@ internal class FileSystemRootFolder : FileSystemFolder, IDeleteActionOverride, I
     private readonly IFileSystemMonitor _fileSystemMonitor;
     private readonly IFileSystemFolderDefinition _definition;
     
-    private IDisposable _currentMonitor;
+    private IDisposable? _currentMonitor;
     private bool _isDisposed;
 
     public FileSystemRootFolder(
         IFileSystemFolderDefinition definition,
+        IPersistentDictionary persistentData,
         IFileSystem fileSystem,
-        IEncodableDataFactory dataFactory,
         IFileSystemMonitor monitor,
         IFileSystemGraph graph) 
-        : base(definition.Data ?? dataFactory.GetEncodableData<IPersistentDictionary>(), fileSystem, graph)
+        : base(persistentData, fileSystem, graph)
     {
         _definition = definition;
         _fileSystemMonitor = monitor;
-        _currentMonitor = monitor.StartMonitoring(this);
 
+        if (definition.InitializationFlags.HasFlag(InitializationFlags.CreateIfMissing) && !fileSystem.Exists(_definition.Path))
+        {
+            fileSystem.CreateDirectory(_definition.Path);
+        }
+        
+        if (definition.DefaultStatus != FileSystemItemStatus.ItemMissing)
+        {
+            _currentMonitor = monitor.StartMonitoring(this);
+        }
+        
+        if (definition.AdditionalNotifications is { } additionalNotifications)
+        {
+            NotificationManager.AddChild(additionalNotifications);
+        }
+        
         Refresh();
     }
 
     public override FileSystemPath Path => _definition.Path;
-    
+
+    protected override void OnStatusChanged(FileSystemItemStatus newStatus)
+    {
+        base.OnStatusChanged(newStatus);
+        if (newStatus == FileSystemItemStatus.ItemMissing)
+        {
+            _currentMonitor?.Dispose();
+            _currentMonitor = null;
+        }
+        else if (_currentMonitor is null)
+        {
+            _currentMonitor = _fileSystemMonitor.StartMonitoring(this);
+        }
+    }
+
     public override void SetNameInternal(FileSystemGraph.MutationToken _, string newNameWithExtension)
     {
         if (Path.NameAndExtension == newNameWithExtension) return;
@@ -47,9 +75,13 @@ internal class FileSystemRootFolder : FileSystemFolder, IDeleteActionOverride, I
             return;
         
         Name.Value = newNameWithExtension;
+
+        if (_currentMonitor is not null)
+        {
+            _currentMonitor?.Dispose();
+            _currentMonitor = _fileSystemMonitor.StartMonitoring(this);   
+        }
         
-        _currentMonitor.Dispose();
-        _currentMonitor = _fileSystemMonitor.StartMonitoring(this);
         OnPropertyChanged(nameof(Path));
     }
 
@@ -57,7 +89,8 @@ internal class FileSystemRootFolder : FileSystemFolder, IDeleteActionOverride, I
     {
         if (_isDisposed) return;
         _isDisposed = true;
-        _currentMonitor.Dispose();
+        _currentMonitor?.Dispose();
+        _currentMonitor = null;
     }
 
     public IUserAction DeleteUserAction => _definition.DeleteAction;

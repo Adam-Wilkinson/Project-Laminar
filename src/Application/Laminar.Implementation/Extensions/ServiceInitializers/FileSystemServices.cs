@@ -30,5 +30,5 @@ public static class FileSystemServicesExtension
         .AddFactory<IOutdatedItemsBuffer?, IFileSystemEventHashBucket, FileSystemEventHashBucket>()
         .AddSingleton<IFileSystemDiscrepancyComputer, FileSystemDiscrepancyComputer>()
             
-        .AddScoped<IFileBrowser, FileBrowser>();
+        .AddSingleton<IFileBrowser, FileBrowser>();
 }

@@ -1,77 +1,50 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
-using Laminar.Domain.Observables.Collections;
+using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Domain.Notifications;
 
-public sealed class NotificationManager : INotifyPropertyChanged
+public sealed class NotificationManager : IDisposable
 {
-    private readonly ObservableList<RegisteredNotification> _allNotifications = [];
+    private readonly Notifications _notificationCollection = [];
+    private readonly CompositeDisposable _disposables = [];
     
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public INotifications Notifications => _notificationCollection;
 
-    public NotificationSeverity MaximumSeverity 
-    { 
-        get;
-        private set => SetField(ref field, value);
-    } = NotificationSeverity.None;
-
-    public IReadOnlyObservableList<INotification> AllNotifications =>
-        _allNotifications.ObservableMap(x => x.NotificationHandle.Notification);
+    public void AddChild(INotifications notifications) => _disposables.Add(Notifications.AddChild(notifications));
 
     public IDisposable AddNotification(INotificationHandle<INotification> notification)
     {
-        var newNotification = new RegisteredNotification(notification, this);
-        _allNotifications.Add(newNotification);
-        OnSeverityAdded(notification.Notification.Severity);
-        return newNotification;
+        _notificationCollection.Add(notification.Notification);
+        var registration = new RegisteredNotification(notification, this);
+        _disposables.Add(registration);
+        return registration;
     }
 
     private void RemoveNotification(RegisteredNotification notification)
     {
-        _allNotifications.Remove(notification);
-        OnSeverityRemoved(notification.NotificationHandle.Notification.Severity);
+        _disposables.Remove(notification);
+        _notificationCollection.Remove(notification.Handle.Notification);
     }
     
-    private void OnSeverityAdded(NotificationSeverity severity)
-    {
-        MaximumSeverity = (NotificationSeverity)Math.Max((int)MaximumSeverity, (int)severity);
-    }
-
-    private void OnSeverityRemoved(NotificationSeverity severity)
-    {
-        if (severity == MaximumSeverity)
-        {
-            MaximumSeverity = AllNotifications.Count == 0
-                ? NotificationSeverity.None
-                : (NotificationSeverity)AllNotifications.Max(x => (int)x.Severity);
-        }
-    }
-    
-    private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
-    {
-        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
-        field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        return true;
-    }
+    public void Dispose() => _disposables.Dispose();
 
     private class RegisteredNotification : IDisposable
     {
         private readonly NotificationManager _manager;
         private bool _isDisposed;
+        private bool _handleDisposed;
         
         public RegisteredNotification(INotificationHandle<INotification> notification, NotificationManager manager)
         {
             _manager = manager;
-            NotificationHandle = notification;
+            Handle = notification;
             notification.NotificationResolved += OnNotificationResolved;
         }
 
-        public INotificationHandle<INotification> NotificationHandle { get; }
+        public INotificationHandle<INotification> Handle { get; }
 
         private void OnNotificationResolved(object? sender, EventArgs e)
         {
+            _handleDisposed = true;
             Dispose();
         }
 
@@ -80,7 +53,10 @@ public sealed class NotificationManager : INotifyPropertyChanged
             if (_isDisposed) return;
             _isDisposed = true;
             _manager.RemoveNotification(this);
-            NotificationHandle.NotificationResolved -= OnNotificationResolved;
+            Handle.NotificationResolved -= OnNotificationResolved;
+            if (_handleDisposed) return;
+            _handleDisposed = true;
+            Handle.Dispose();
         }
     }
 }

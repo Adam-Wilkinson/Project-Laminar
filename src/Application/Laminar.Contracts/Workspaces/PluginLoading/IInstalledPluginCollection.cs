@@ -11,4 +11,6 @@ public interface IInstalledPluginCollection : IReadOnlyObservableBag<string>
     public IReadOnlyObservableValue<SemanticVersion?> GetPluginVersionObservable(string pluginId);
 
     public SemanticVersion? GetPluginVersion(string pluginId);
+
+    public IEnumerable<VersionedPluginId> GetVersionedPlugins();
 }

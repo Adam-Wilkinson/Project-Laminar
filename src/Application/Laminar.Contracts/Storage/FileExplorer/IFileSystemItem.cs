@@ -25,7 +25,7 @@ public interface IFileSystemItem : INotifyPropertyChanged
     
     public IFileSystemFolder? ParentFolder { get; }
 
-    public NotificationManager NotificationManager { get; }
+    public INotifications Notifications { get; }
     
     public void Refresh();
 }

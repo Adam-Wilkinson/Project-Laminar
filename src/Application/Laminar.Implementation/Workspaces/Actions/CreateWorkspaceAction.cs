@@ -1,5 +1,4 @@
 using Laminar.Contracts.Base.ActionSystem;
-using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Domain.Exceptions;
 using Laminar.Domain.ValueObjects;
 
@@ -11,13 +10,13 @@ public readonly struct CreateWorkspaceAction(FileSystemPath newWorkspacePath) : 
     
     public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
-        if (context.TryGetRegisteredDependencies<WorkspaceActionDependencies>() is not { } dependencies)
+        if (context.TryGetRegisteredDependency<WorkspaceActionDependencies>() is not { } dependencies)
         {
             return Task.FromResult(IUserActionExecutionOutcome.Error(
                     new ActionDependencyNotFoundException(typeof(WorkspaceActionDependencies), this)));
         }
         
         dependencies.AllPaths.Value = [.. dependencies.AllPaths.Value, newWorkspacePath];
-        return Task.FromResult(IUserActionExecutionOutcome.Success(new RemoveWorkspaceAction()));
+        return Task.FromResult(IUserActionExecutionOutcome.Success(new ForgetWorkspaceAction(newWorkspacePath, true)));
     }
 }

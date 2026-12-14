@@ -21,7 +21,7 @@ internal readonly struct MoveStorageItemAction(
     
     public async Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
-        if (context.TryGetRegisteredDependencies<FileBrowserActionDependencies>() is not { } dependencies)
+        if (context.TryGetRegisteredDependency<FileBrowserActionDependencies>() is not { } dependencies)
         {
             return IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(FileBrowserActionDependencies), this));
         }

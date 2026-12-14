@@ -2,7 +2,6 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using Laminar.Contracts.Workspaces;
 using Laminar.Contracts.Workspaces.PluginLoading;
-using Laminar.Domain.Extensions;
 using Laminar.Domain.Observables.Collections;
 using Laminar.Domain.Observables.Value;
 using Laminar.Domain.ValueObjects;
@@ -20,6 +19,8 @@ public class WritableInstalledPluginCollection(IWorkspace hostWorkspace) : IWrit
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public int Count => _userInstalledPluginsById.Count;
+    
+    public IEnumerable<VersionedPluginId> GetVersionedPlugins() => _userInstalledPluginsById.Values.Select(x => x.PluginId);
     
     public event EventHandler<string>? ItemAdded
     {

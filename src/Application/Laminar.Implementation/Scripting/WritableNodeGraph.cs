@@ -213,15 +213,22 @@ internal class WritableNodeGraph : IWritableNodeGraph
     public bool ConnectionExists(IConnector firstConnector, IConnector secondConnector,
         [NotNullWhen(true)] out IConnection? existingConnection)
     {
-        if (GetConnectorInformation(firstConnector).Connections.TryGetValue(secondConnector, out var info))
+        if (!_connectorsInformation.TryGetValue(firstConnector, out var firstInfo) ||
+            !_connectorsInformation.TryGetValue(secondConnector, out var secondInfo))
+        {
+            existingConnection = null;
+            return false;
+        }
+        
+        if (firstInfo.Connections.TryGetValue(secondConnector, out var info))
         {
             existingConnection = info.Connection;
             return true;
         }
 
-        if (GetConnectorInformation(secondConnector).Connections.TryGetValue(firstConnector, out info))
+        if (secondInfo.Connections.TryGetValue(firstConnector, out info))
         {
-            _logger.LogWarning("Node tree found connection in one direction but not the other, this script is in an error state.");
+            _logger.LogWarning("Node tree found connection in one direction but not the other, this script is in an error state");
             existingConnection = info.Connection;
             return true;
         }

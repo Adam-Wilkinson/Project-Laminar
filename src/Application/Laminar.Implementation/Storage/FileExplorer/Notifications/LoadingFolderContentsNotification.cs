@@ -11,7 +11,7 @@ internal sealed class LoadingFolderContentsNotification
         Type = NotificationType.LoadingFolderContents,
     };
     
-    public event EventHandler? NotificationResolved;
+    public event EventHandler? NotificationResolved { add { } remove { } }
     
     public void Dispose()
     {

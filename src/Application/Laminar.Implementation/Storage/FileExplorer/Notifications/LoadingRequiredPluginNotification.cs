@@ -13,7 +13,7 @@ internal sealed class LoadingRequiredPluginNotification(VersionedPluginId plugin
         Data = plugin
     };
     
-    public event EventHandler? NotificationResolved;
+    public event EventHandler? NotificationResolved { add { } remove { } }
     
     public void Dispose()
     {

@@ -32,14 +32,14 @@ internal sealed class ActionHistoryEventParticipant
         }
     }
 
-    public Task<UserActionResult> Traverse(ActionHistoryTraversalType traversalType) => traversalType.Direction switch
+    public Task<UserActionResult> Traverse(ActionHistoryTraversalType traversalType, bool executeFinalAction) => traversalType.Direction switch
     {
-        HistoryTraversalDirection.Forwards => TraverseForwards(),
-        HistoryTraversalDirection.Backwards => TraverseBackwards(),
+        HistoryTraversalDirection.Forwards => TraverseForwards(executeFinalAction),
+        HistoryTraversalDirection.Backwards => TraverseBackwards(executeFinalAction),
         _ => throw new ArgumentOutOfRangeException(nameof(traversalType), traversalType, null)
     };
     
-    private Task<UserActionResult> TraverseForwards()
+    private Task<UserActionResult> TraverseForwards(bool executeFinalAction)
     {
         if (_redoTarget is not { } redoTargetEvent)
         {
@@ -49,10 +49,10 @@ internal sealed class ActionHistoryEventParticipant
         _redoTarget = null;
         _undoTarget = _history.GetNext(ActionHistoryTraversalType.Redo) ?? 
                       throw new InvalidOperationException("Participating history is not positioned before its participating event");
-        return _history.MovePastEvent(ActionHistoryTraversalType.Redo, redoTargetEvent);
+        return _history.MovePastEvent(ActionHistoryTraversalType.Redo, redoTargetEvent, executeFinalAction);
     }
 
-    private Task<UserActionResult> TraverseBackwards()
+    private Task<UserActionResult> TraverseBackwards(bool executeFinalAction)
     {
         if (_undoTarget is not { } undoTargetEvent)
         {
@@ -62,6 +62,6 @@ internal sealed class ActionHistoryEventParticipant
         _redoTarget = _history.GetNext(ActionHistoryTraversalType.Undo) ?? 
                       throw new InvalidOperationException("Participating history is not positioned after its participating event");;
         _undoTarget = null;
-        return _history.MovePastEvent(ActionHistoryTraversalType.Undo, undoTargetEvent);
+        return _history.MovePastEvent(ActionHistoryTraversalType.Undo, undoTargetEvent, executeFinalAction);
     }
 }

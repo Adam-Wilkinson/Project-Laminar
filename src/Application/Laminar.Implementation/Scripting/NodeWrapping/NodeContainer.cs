@@ -2,7 +2,7 @@
 using Laminar.Contracts.Scripting;
 using Laminar.Contracts.Scripting.NodeWrapping;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Contracts.Workspaces.PluginLoading;
+using Laminar.Contracts.Workspaces;
 using Laminar.Domain.Exceptions;
 using Laminar.Domain.Notifications;
 using Laminar.Domain.Observables.Collections;
@@ -22,12 +22,13 @@ internal sealed class NodeContainer : INodeContainer
     private readonly BoundObservableList<INodeRow> _rows = new();
     private readonly RuntimeNodeInstance? _runtimeNode;
     private readonly IDisposable? _persistentRowsSynchronizer;
+    private readonly NotificationManager _notificationManager = new();
     
     public NodeContainer(
         NodeDescriptor descriptor,
         INodeRow<IInterfaceData<EditableLabel, string>> nameRow, 
         IPersistentDictionary persistentDictionary,
-        IPluginManager pluginManager,
+        IWorkspace host,
         IExceptionHandler exceptionHandler)
     {
         _persistentDictionary = persistentDictionary;
@@ -37,19 +38,19 @@ internal sealed class NodeContainer : INodeContainer
         Location = persistentDictionary[nameof(Location)].GetValueOrInitialize(new Point { X = 0, Y = 0 });
         NameRow = nameRow;
 
-        if (pluginManager.Host.NodeManager.GetInfoFrom(descriptor) is not { } nodeInfo)
+        if (host.NodeManager.GetInfoFrom(descriptor) is not { } nodeInfo)
         {
             _rows.BindTo(new ObservableList<INodeRow>(persistentDictionary[nameof(Rows)]
                 .GetOrCreateCollection<IPersistentList>()
                 .Select(_ => new StubNodeRow())));
 
-            if (pluginManager.InstalledPlugins.GetPluginVersion(Descriptor.Plugin.Name) == Descriptor.Plugin.Version)
+            if (host.PluginManager.InstalledPlugins.GetPluginVersion(Descriptor.Plugin.Name) == Descriptor.Plugin.Version)
             {
-                Notifications.AddNotification(new PluginDoesNotContainNodeNotification(this, Descriptor.Plugin));
+                _notificationManager.AddNotification(new PluginDoesNotContainNodeNotification(this, Descriptor.Plugin));
             }
             else
             {
-                Notifications.AddNotification(new PluginNotInstalledNotification(this, descriptor.Plugin, pluginManager));
+                _notificationManager.AddNotification(new PluginNotInstalledNotification(this, descriptor.Plugin, host.PluginManager));
             }
 
             return;
@@ -83,7 +84,7 @@ internal sealed class NodeContainer : INodeContainer
         catch (Exception ex)
         {
             exceptionHandler.OnException(new ErrorCreatingNodeException(nodeInfo.NodeType.ToString(), ex));
-            Notifications.AddNotification(new ErrorCreatingNodeNotification(nodeInfo.NodeType.ToString()));
+            _notificationManager.AddNotification(new ErrorCreatingNodeNotification(nodeInfo.NodeType.ToString()));
         }
     }
 
@@ -110,7 +111,7 @@ internal sealed class NodeContainer : INodeContainer
 
     public IEncodableData PersistentData => _persistentDictionary;
 
-    public NotificationManager Notifications { get; } = new();
+    public INotifications Notifications => _notificationManager.Notifications;
 
     public IRuntimeNodeInstance? RuntimeNode => _runtimeNode;
     
@@ -122,5 +123,6 @@ internal sealed class NodeContainer : INodeContainer
     {
         _persistentRowsSynchronizer?.Dispose();
         _runtimeNode?.Dispose();
+        _notificationManager.Dispose();
     }
 }

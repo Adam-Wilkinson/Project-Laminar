@@ -1,5 +1,3 @@
-using Laminar.Contracts.Base.ActionSystem;
-
 namespace Laminar.Implementation.Base.ActionSystem;
 
 internal class ActionHistory
@@ -11,7 +9,7 @@ internal class ActionHistory
     public int EventCount => _events.Count;
 
     public void AddEventAfterCursor(ActionHistoryEvent newEvent) => _events.Insert(CursorPosition, newEvent);
-
+    
     public ActionHistoryEvent? GetNext(ActionHistoryTraversalType traversalType) => traversalType.Direction switch
     {
         HistoryTraversalDirection.Forwards => CursorPosition < _events.Count ? _events[CursorPosition] : null,
@@ -19,20 +17,9 @@ internal class ActionHistory
         _ => throw new ArgumentOutOfRangeException(nameof(traversalType), traversalType, null)
     };
     
-    public async Task<UserActionResult> ShiftCursor(ActionHistoryTraversalType traversalType)
+    public void ShiftCursor(ActionHistoryTraversalType traversalType)
     {
-        if (GetNext(traversalType) is not { } toExecute)
-        {
-            return UserActionResult.Error(new ArgumentOutOfRangeException(nameof(traversalType)));
-        }
-        
-        var result = await toExecute.Traverse(traversalType);
-        if (result.Succeeded)
-        {
-            CursorPosition += traversalType.Increment;
-        }
-        
-        return result;
+        CursorPosition += traversalType.Increment;
     }
 
     public void RegisterCompletedEvent(ActionHistoryEvent historyEvent)

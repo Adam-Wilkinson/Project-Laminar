@@ -62,8 +62,8 @@ internal class FileSystemFolder : FileSystemItem, IMutableFileSystemFolder
         if (Contents is null) return; 
         foreach (var storageItem in Contents)
         {
-            if (storageItem is not FileSystemItem laminarStorageItem) return;
-            laminarStorageItem.OnEffectivelyEnabledChanged();
+            if (storageItem is not FileSystemItem childItem) return;
+            childItem.OnEffectivelyEnabledChanged();
         }
     }
 
@@ -157,8 +157,8 @@ internal class FileSystemFolder : FileSystemItem, IMutableFileSystemFolder
     {
         _contentsInternal = [];
         
-        // When loading persistent contents from memory, we don't want changes to propagate back to _persistentContents
         using var _ = NotificationManager.AddNotification(new LoadingFolderContentsNotification());
+        // When loading persistent contents from memory, we don't want changes to propagate back to _persistentContents
         _persistentContents = null;
         var persistentContents = PersistentStorage[nameof(Contents)].GetOrCreateCollection<IPersistentList>();
         foreach (var persistentDictionary in persistentContents.Select(data => data.GetOrCreateCollection<IPersistentDictionary>()))

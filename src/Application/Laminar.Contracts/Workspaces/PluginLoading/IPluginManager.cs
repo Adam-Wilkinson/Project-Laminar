@@ -1,12 +1,15 @@
 using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Domain.Notifications;
 using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Contracts.Workspaces.PluginLoading;
 
 public interface IPluginManager
 {
-    public IWorkspace Host { get; }
-    
+    public Task StartupTask { get; }
+
+    public INotifications Notifications { get; }
+
     public IInstalledPluginCollection InstalledPlugins { get; }
     
     public Task<UserActionResult> EnsurePluginInstalled(VersionedPluginId pluginId);

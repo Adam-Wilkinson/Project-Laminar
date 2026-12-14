@@ -6,11 +6,11 @@ using Microsoft.Extensions.Logging;
 namespace Laminar.Implementation.Base.ActionSystem;
 
 internal class UserActionScope(
-    IUserActionResolver resolver,
     IEnumerable<IUserActionDataRetriever> dataRetrievers,
     IUserActionChainSimplifier chainSimplifier,
     IExceptionHandler exceptionHandler,
-    IServiceProvider serviceProvider)
+    IServiceProvider serviceProvider,
+    ILogger<UserActionScope> logger)
     : IUserActionScope, IUserActionSessionHost
 {
     private readonly ActionHistory _history = new();
@@ -21,36 +21,36 @@ internal class UserActionScope(
     
     public IUserActionScope CreateChild(params IUserActionSimplifier[] childSimplifiers)
     {
-         var newChild = ActivatorUtilities.CreateInstance<UserActionScope>(serviceProvider, (object)childSimplifiers);
+         var newChild = ActivatorUtilities.CreateInstance<UserActionScope>(serviceProvider);
+         newChild._context.AttachToParent(_context);
+         newChild._simplifiers.AddRange(_simplifiers);
          _children.Add(newChild);
          return newChild;
     }
 
-    public void AddSimplifier(IUserActionSimplifier simplifier) => _simplifiers.Add(simplifier);
+    public void AddSimplifier(IUserActionSimplifier simplifier)
+    {
+        _simplifiers.Add(simplifier);
+        foreach (var child in _children)
+        {
+            child.AddSimplifier(simplifier);
+        }
+    }
     
     public IUserActionScope AddContextDependency<T>(T dependency) where T : notnull
     {
         if (!_context.RegisterDependency(dependency))
         {
-            serviceProvider.GetRequiredService<ILogger<UserActionScope>>().LogError(
-                new InvalidOperationException("Failed to add context dependency"),
+            logger.LogError(new InvalidOperationException("Failed to add context dependency"), 
                 "Failed to add context dependency {Dependency}", dependency);
-        }
-
-        foreach (var child in _children)
-        {
-            child.AddContextDependency(dependency);
         }
 
         return this;
     }
 
-    public Task<UserActionResult> ExecuteAction(IUserAction action)
-    {
-        _history.AddEventAfterCursor(new ActionHistoryEvent(action, _context, ActionHistoryTraversalType.Redo,
-            _children.Select(x => x._history)));
-        return NotifyIfError(_history.ShiftCursor(ActionHistoryTraversalType.Redo));
-    }
+    public Task<UserActionResult> ExecuteAction(IUserAction action) 
+        => NotifyIfError(new ActionHistoryEvent(action, _context, ActionHistoryTraversalType.Redo,
+            _children.Select(x => x._history).Append(_history)).Traverse(ActionHistoryTraversalType.Redo));
 
     public Task<UserActionResult> Undo() 
         => NotifyIfError(_history.ExecuteNextValid(ActionHistoryTraversalType.Undo));
@@ -58,7 +58,7 @@ internal class UserActionScope(
     public Task<UserActionResult> Redo() 
         => NotifyIfError(_history.ExecuteNextValid(ActionHistoryTraversalType.Redo));
 
-    public IUserActionSession BeginSession() => new UserActionSession(this, resolver, _context);
+    public IUserActionSession BeginSession() => new UserActionSession(this, _context);
 
     public void Simplify(List<IUserAction> actions) => chainSimplifier.Simplify(actions, _simplifiers);
 
@@ -79,17 +79,28 @@ internal class UserActionScope(
     
     private class ActionContext(IEnumerable<IUserActionDataRetriever> dataRetrievers) : IActionContext
     {
+        private IActionContext? _parentContext;
         private readonly Dictionary<Type, object> _registeredDependencies = [];
         
         public IEnumerable<IUserActionDataRetriever> DataRetrievers => dataRetrievers;
+
+        public void AttachToParent(IActionContext parent)
+        {
+            _parentContext = parent;
+        }
         
-        public T? TryGetRegisteredDependencies<T>()
+        public T? TryGetRegisteredDependency<T>()
         {
             if (_registeredDependencies.TryGetValue(typeof(T), out var result))
             {
                 return (T)result;
             }
 
+            if (_parentContext is not null && _parentContext.TryGetRegisteredDependency<T>() is { } parentResult)
+            {
+                return parentResult;
+            }
+            
             return default;
         }
 
