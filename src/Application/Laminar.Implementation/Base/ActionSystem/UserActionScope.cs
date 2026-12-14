@@ -50,7 +50,7 @@ internal class UserActionScope(
 
     public Task<UserActionResult> ExecuteAction(IUserAction action) 
         => NotifyIfError(new ActionHistoryEvent(action, _context, ActionHistoryTraversalType.Redo,
-            _children.Select(x => x._history).Append(_history)).Traverse(ActionHistoryTraversalType.Redo));
+            [_history, .._children.Select(x => x._history)]).Traverse(ActionHistoryTraversalType.Redo));
 
     public Task<UserActionResult> Undo() 
         => NotifyIfError(_history.ExecuteNextValid(ActionHistoryTraversalType.Undo));
@@ -60,11 +60,11 @@ internal class UserActionScope(
 
     public IUserActionSession BeginSession() => new UserActionSession(this, _context);
 
-    public void Simplify(List<IUserAction> actions) => chainSimplifier.Simplify(actions, _simplifiers);
+    public void Simplify(List<IUserAction> actions) => chainSimplifier.Simplify(actions, _simplifiers, _context);
 
     public void RegisterUndoAction(IUserAction action)
-        => _history.RegisterCompletedEvent(new ActionHistoryEvent(action, _context, ActionHistoryTraversalType.Undo,
-            _children.Select(x => x._history)));
+        => _ = new ActionHistoryEvent(action, _context, ActionHistoryTraversalType.Undo,
+            [_history, .._children.Select(x => x._history)]);
 
     private async Task<UserActionResult> NotifyIfError(Task<UserActionResult> resultTask)
     {

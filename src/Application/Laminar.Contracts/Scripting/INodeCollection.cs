@@ -4,7 +4,7 @@ namespace Laminar.Contracts.Scripting;
 
 public interface INodeCollection
 {
-    public void AddNode(INodeContainer nodeContainer);
+    public void AddNode(INodeContainer nodeContainer, string? keyOverride = null);
     
     public bool DeleteNode(INodeContainer nodeContainer);
     

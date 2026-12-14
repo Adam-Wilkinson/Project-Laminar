@@ -1,19 +1,20 @@
 using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Contracts.Scripting;
 
 namespace Laminar.Implementation.Scripting.UserActions;
 
 internal class ScriptActionSimplifier : IUserActionSimplifier
 {
-    public IUserActionSimplification Simplify(IUserAction first, IUserAction second) => (first, second) switch
+    public IUserActionSimplification Simplify(IUserAction first, IUserAction second, IActionContext context) => (first, second) switch
     {
         (MoveNodeAction firstMove, MoveNodeAction secondMove) 
-            when firstMove.NodeContainer == secondMove.NodeContainer => MergeMoves(firstMove, secondMove),
+            when firstMove.NodeKey == secondMove.NodeKey => MergeMoves(firstMove, secondMove),
         
         (AddNodeAction addFirstAction, DeleteNodeAction deleteSecondAction)
-            when addFirstAction.NodeContainer == deleteSecondAction.NodeContainer => IUserActionSimplification.Undoes(),
+            when NodesMatch(addFirstAction, deleteSecondAction, context) => IUserActionSimplification.Undoes(),
         
         (DeleteNodeAction deleteFirstAction, AddNodeAction addSecondAction) 
-            when deleteFirstAction.NodeContainer == addSecondAction.NodeContainer => IUserActionSimplification.Undoes(),
+            when NodesMatch(addSecondAction, deleteFirstAction, context) => IUserActionSimplification.Undoes(),
         
         (SeverConnectionAction severFirstAction, EstablishConnectionAction establishSecondAction) 
             when ConnectionMatches(establishSecondAction, severFirstAction) => IUserActionSimplification.Undoes(),
@@ -28,12 +29,16 @@ internal class ScriptActionSimplifier : IUserActionSimplifier
     {
         var totalMove = firstMove.LocationDelta + secondMove.LocationDelta;
 
-        if (totalMove.SquaredDistance() < 1e-10) return IUserActionSimplification.Undoes();
+        if (totalMove.SquaredDistance() < double.Epsilon) return IUserActionSimplification.Undoes();
 
-        return IUserActionSimplification.NewEffectiveAction(new MoveNodeAction(firstMove.NodeContainer, totalMove));   
+        return IUserActionSimplification.NewEffectiveAction(new MoveNodeAction(firstMove.NodeKey, totalMove));   
     }
-    
+
+    private static bool NodesMatch(AddNodeAction addAction, DeleteNodeAction deleteAction, IActionContext context) =>
+        context.TryGetRegisteredDependency<IScriptActionDependencies>() is { NodeGraph: { } nodeGraph }
+        && nodeGraph.TryGetNode(deleteAction.NodeKey, out var node)
+        && node.PersistentData.Equals(addAction.NodeData);
+
     private static bool ConnectionMatches(EstablishConnectionAction establishAction, SeverConnectionAction severAction) 
-        => Equals(establishAction.InputConnector, severAction.InputConnector) && 
-           Equals(establishAction.OutputConnector, severAction.OutputConnector); 
+        => Equals(establishAction.ConnectionData, severAction.ConnectionData);
 }

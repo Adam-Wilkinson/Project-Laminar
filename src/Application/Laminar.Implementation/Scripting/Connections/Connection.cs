@@ -33,11 +33,10 @@ internal class Connection(IOutputConnector outputConnector, IInputConnector inpu
 
     public static bool TryCreateFromData(ConnectionData data, INodeGraph nodeGraph, [NotNullWhen(true)] out Connection? connection)
     {
-        if (!nodeGraph.TryGetNodeByKey(data.OutputNodeId, out var outputNode) ||
-            !nodeGraph.TryGetNodeByKey(data.InputNodeId, out var inputNode)
+        if (!nodeGraph.TryGetNode(data.OutputNodeId, out var outputNode) ||
+            !nodeGraph.TryGetNode(data.InputNodeId, out var inputNode)
             || outputNode.Rows[data.OutputNodeRow].OutputConnector is not { } outputConnector
             || inputNode.Rows[data.InputNodeRow].InputConnector is not { } inputConnector)
-        
         {
             connection = null;
             return false;
@@ -50,11 +49,11 @@ internal class Connection(IOutputConnector outputConnector, IInputConnector inpu
     private ConnectionData ComputeData()
     {
         var outputNode = OwningNodeGraph.GetParentNode(OutputConnector);
-        var outputNodeKey = OwningNodeGraph.GetNodeKey(outputNode);
+        if (!OwningNodeGraph.TryGetNodeKey(outputNode, out var outputNodeKey)) throw new KeyNotFoundException();
         var outputNodeRow = outputNode.Rows.FindIndex(x => x.OutputConnector == OutputConnector);
         
         var inputNode = OwningNodeGraph.GetParentNode(InputConnector);
-        var inputNodeKey = OwningNodeGraph.GetNodeKey(inputNode);
+        if (!OwningNodeGraph.TryGetNodeKey(inputNode, out var inputNodeKey)) throw new KeyNotFoundException();
         var inputNodeRow = inputNode.Rows.FindIndex(x => x.InputConnector == InputConnector);
 
         if (outputNodeRow == -1 || inputNodeRow == -1)
@@ -65,5 +64,3 @@ internal class Connection(IOutputConnector outputConnector, IInputConnector inpu
         return new ConnectionData(outputNodeKey, outputNodeRow, inputNodeKey, inputNodeRow);
     }
 }
-
-public record ConnectionData(string OutputNodeId, int OutputNodeRow, string InputNodeId, int InputNodeRow);

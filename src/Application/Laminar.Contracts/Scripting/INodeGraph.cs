@@ -15,9 +15,9 @@ public interface INodeGraph : IDisposable
 
     public INodeContainer GetParentNode(IConnector connector);
 
-    public bool TryGetNodeByKey(string key, [NotNullWhen(true)] out INodeContainer? node);
+    public bool TryGetNode(string key, [NotNullWhen(true)] out INodeContainer? node);
 
-    public string GetNodeKey(INodeContainer nodeContainer);
+    public bool TryGetNodeKey(INodeContainer nodeContainer, [NotNullWhen(true)] out string? key);
     
     public INodeUpdates GetUpdates(INodeContainer nodeContainer);
     
@@ -31,6 +31,8 @@ public interface INodeGraph : IDisposable
 }
 
 public record ConnectorConnectionInfo(IConnection Connection, IConnector OppositeConnector, INodeContainer ConnectedNodeContainer);
+
+public record ConnectionData(string OutputNodeId, int OutputNodeRow, string InputNodeId, int InputNodeRow);
 
 public interface INodeUpdates
 {

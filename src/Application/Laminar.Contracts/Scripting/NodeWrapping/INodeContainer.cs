@@ -21,7 +21,7 @@ public interface INodeContainer : IDisposable
     
     public NodeDescriptor Descriptor { get; }
     
-    public IEncodableData PersistentData { get; }
+    public IPersistentDictionary PersistentData { get; }
     
     public INotifications Notifications { get; }
 

@@ -35,10 +35,13 @@ internal sealed class PluginNotInstalledNotification
     private async Task Resolve(NodePluginNotInstalledResolution parameter)
     {
         if (_nodeContainer.Host is not { } context) throw new InvalidOperationException("Cannot delete node without a host");
+        
+        if (!context.HostScript.NodeGraph.TryGetNodeKey(_nodeContainer, out var key)) throw new InvalidOperationException("Cannot delete node that is not present in node graph");
+        
         switch (parameter)
         {
             case NodePluginNotInstalledResolution.DeleteNode:
-                await context.HostScript.ActionScope.ExecuteAction(new DeleteNodeAction(_nodeContainer, context.Nodes));
+                await context.HostScript.ActionScope.ExecuteAction(new DeleteNodeAction(key));
                 break;
             case NodePluginNotInstalledResolution.InstallPlugin:
                 await context.HostScript.Host.PluginManager.EnsurePluginInstalled(_plugin);

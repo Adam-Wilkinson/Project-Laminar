@@ -1,5 +1,4 @@
-﻿using System.Collections.ObjectModel;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Laminar.Contracts.Base;
 using Laminar.Contracts.Scripting;
@@ -64,7 +63,7 @@ internal class WritableNodeGraph : IWritableNodeGraph
                 var connectionData = _persistentConnections.GetValueOrThrow<ConnectionData>(i);
                 if (!Connection.TryCreateFromData(connectionData, this, out var connection))
                 {
-                    throw new DeserializationError(new InvalidOperationException("Unable to create connection"), typeof(Connection));
+                    throw new DeserializationError(new InvalidOperationException("Unable to deserialize connection"), typeof(Connection));
                 }
                 
                 if (!TryConnectWithoutSerializing(connection.OutputConnector, connection.InputConnector, out _))
@@ -101,9 +100,19 @@ internal class WritableNodeGraph : IWritableNodeGraph
 
     public INodeContainer GetParentNode(IConnector connector) => GetConnectorInformation(connector).Owner;
     
-    public bool TryGetNodeByKey(string key, [NotNullWhen(true)] out INodeContainer? node) => _nodesDictionary.TryGetValue(key, out node);
-    
-    public string GetNodeKey(INodeContainer nodeContainer) => _nodesInformation[nodeContainer].DictionaryKey;
+    public bool TryGetNode(string key, [NotNullWhen(true)] out INodeContainer? node) => _nodesDictionary.TryGetValue(key, out node);
+
+    public bool TryGetNodeKey(INodeContainer nodeContainer, [NotNullWhen(true)] out string? key)
+    {
+        if (_nodesInformation.TryGetValue(nodeContainer, out var nodeInfo))
+        {
+            key = nodeInfo.DictionaryKey;
+            return true;
+        }
+
+        key = null;
+        return false;
+    }
 
     public INodeUpdates GetUpdates(INodeContainer nodeContainer) => _nodesInformation[nodeContainer].Updates;
 
@@ -113,9 +122,7 @@ internal class WritableNodeGraph : IWritableNodeGraph
     
     public IEncodableData PersistentData { get; }
     
-    public void AddNode(INodeContainer nodeContainer) => AddNode(nodeContainer, null);
-
-    private void AddNode(INodeContainer nodeContainer, string? dictionaryKey)
+    public void AddNode(INodeContainer nodeContainer, string? dictionaryKey = null)
     {
         if (_nodes.Contains(nodeContainer)) return;
         

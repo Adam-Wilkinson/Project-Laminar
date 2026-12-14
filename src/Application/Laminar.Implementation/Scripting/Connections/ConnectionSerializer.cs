@@ -1,3 +1,4 @@
+using Laminar.Contracts.Scripting;
 using Laminar.PluginFramework.Serialization;
 
 namespace Laminar.Implementation.Scripting.Connections;

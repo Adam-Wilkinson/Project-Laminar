@@ -4,7 +4,7 @@ namespace Laminar.Implementation.Storage.FileExplorer.UserActions;
 
 public class StorageActionSimplifier : IUserActionSimplifier
 {
-    public IUserActionSimplification Simplify(IUserAction first, IUserAction second) => (first, second) switch
+    public IUserActionSimplification Simplify(IUserAction first, IUserAction second, IActionContext context) => (first, second) switch
     {
         (MoveToRecyclingBinAction deleteFirst, AddStorageItemAction addSecond) => DeleteThenAdd(deleteFirst, addSecond),
         

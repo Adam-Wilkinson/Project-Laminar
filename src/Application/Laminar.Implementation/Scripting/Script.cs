@@ -20,11 +20,12 @@ internal sealed class Script : IScript
     private readonly IExceptionHandler _exceptionHandler;
     private readonly IExecutionManager _executionManager;
     private readonly IPersistentDictionary _nodeTreeData;
+    private readonly ScriptActionDependencies _actionDependencies;
     
     private ScriptingContext _context;
     
     public Script(
-        IWorkspace runtime,
+        IWorkspace workspace,
         IPersistentDictionary persistentData,
         IExecutionManager executionManager, 
         IExceptionHandler exceptionHandler,
@@ -33,11 +34,18 @@ internal sealed class Script : IScript
         _nodeGraphDataHandler = nodeGraphDataHandler;
         _exceptionHandler = exceptionHandler;
         _executionManager = executionManager;
+        _actionDependencies = new()
+        {
+            Workspace = workspace,
+        };
         
-        Host = runtime;
+        Host = workspace;
         Data = persistentData;
         _nodeTreeData = Data[NodeTreeKey].GetOrCreateCollection<IPersistentDictionary>();
-        ActionScope = runtime.ActionScope.CreateChild(new ScriptActionSimplifier());
+        
+        ActionScope = workspace.ActionScope
+            .CreateChild(new ScriptActionSimplifier())
+            .AddContextDependency<IScriptActionDependencies>(_actionDependencies);
         _context = CreateContext() ?? throw new InvalidOperationException();
         
         Pan = persistentData[nameof(Pan)].GetValueOrInitialize(new Point { X = 0, Y = 0 });
@@ -89,6 +97,7 @@ internal sealed class Script : IScript
         {
             var nodeGraph = (IWritableNodeGraph)_nodeGraphDataHandler.NodeTreeFromPersistentData(Host, _nodeTreeData);
             
+            _actionDependencies.NodeGraph = nodeGraph;
             return new ScriptingContext(nodeGraph, _executionManager)
             {
                 HostScript = this
@@ -100,5 +109,12 @@ internal sealed class Script : IScript
             _exceptionHandler.OnException(ex);
             return _context;
         }
+    }
+
+    private class ScriptActionDependencies : IScriptActionDependencies
+    {
+        public IWritableNodeGraph? NodeGraph { get; set; }
+        
+        public required IWorkspace Workspace { get; init; }
     }
 }

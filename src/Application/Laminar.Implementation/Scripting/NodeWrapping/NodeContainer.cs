@@ -18,7 +18,6 @@ namespace Laminar.Implementation.Scripting.NodeWrapping;
 
 internal sealed class NodeContainer : INodeContainer
 {
-    private readonly IPersistentDictionary _persistentDictionary;
     private readonly BoundObservableList<INodeRow> _rows = new();
     private readonly RuntimeNodeInstance? _runtimeNode;
     private readonly IDisposable? _persistentRowsSynchronizer;
@@ -31,7 +30,7 @@ internal sealed class NodeContainer : INodeContainer
         IWorkspace host,
         IExceptionHandler exceptionHandler)
     {
-        _persistentDictionary = persistentDictionary;
+        PersistentData = persistentDictionary;
 
         Descriptor = descriptor;
         IsCollapsed = persistentDictionary[nameof(IsCollapsed)].GetValueOrInitialize(false);
@@ -109,7 +108,7 @@ internal sealed class NodeContainer : INodeContainer
     
     public NodeDescriptor Descriptor { get; }
 
-    public IEncodableData PersistentData => _persistentDictionary;
+    public IPersistentDictionary PersistentData { get; }
 
     public INotifications Notifications => _notificationManager.Notifications;
 

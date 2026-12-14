@@ -4,7 +4,7 @@ namespace Laminar.Implementation.Base.ActionSystem;
 
 public class UserActionChainSimplifier : IUserActionChainSimplifier
 {
-    public bool Simplify(List<IUserAction> chain, ICollection<IUserActionSimplifier> simplifiers)
+    public bool Simplify(List<IUserAction> chain, ICollection<IUserActionSimplifier> simplifiers, IActionContext context)
     {
         if (chain.Count is 0) return false;
         
@@ -22,7 +22,7 @@ public class UserActionChainSimplifier : IUserActionChainSimplifier
             actionsListModifiedThisRun = false;
             for (int i = 0; i < chain.Count - 1; i++)
             {
-                switch (Simplify(chain[i], chain[i + 1], simplifiers))
+                switch (Simplify(chain[i], chain[i + 1], simplifiers, context))
                 {
                     case OverridesAction:
                         chain.RemoveAt(i);
@@ -67,11 +67,11 @@ public class UserActionChainSimplifier : IUserActionChainSimplifier
         }
     }
 
-    private static IUserActionSimplification Simplify(IUserAction first, IUserAction second, IEnumerable<IUserActionSimplifier> simplifiers)
+    private static IUserActionSimplification Simplify(IUserAction first, IUserAction second, IEnumerable<IUserActionSimplifier> simplifiers, IActionContext context)
     {
         foreach (var simplifier in simplifiers)
         {
-            var simplification = simplifier.Simplify(first, second); 
+            var simplification = simplifier.Simplify(first, second, context); 
             if (simplification is not NoSimplification)
             {
                 return simplification;

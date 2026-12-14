@@ -61,6 +61,7 @@ internal static class ActionHistoryTraversalExtensions
             while (history.GetNext(traversalType) is { } currentEvent)
             {
                 result.Merge(await currentEvent.Traverse(traversalType));
+                history.ShiftCursor(traversalType);
                 if (currentEvent.IsExecutable)
                 {
                     return result;

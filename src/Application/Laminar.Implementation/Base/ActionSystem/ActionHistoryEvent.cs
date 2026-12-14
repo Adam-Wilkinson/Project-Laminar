@@ -35,6 +35,8 @@ internal sealed class ActionHistoryEvent
             throw new InvalidOperationException($"This event is not expected to be executed in the direction {type}");
         }
         
+        // I think not executing the action in the participants means that when the action fails, all the cursors already moved. I'm still not sure why IsExecutable isn't false though 
+        
         var progressThroughParticipants = 0;
         var rollingResult = UserActionResult.Success();
         foreach (var participant in _participants)
@@ -59,11 +61,13 @@ internal sealed class ActionHistoryEvent
                     return success.ToActionResult().Merge(rollingResult);
                 case UserActionError error:
                     rollingResult.Merge(UserActionResult.Error(error.Exception));
+                    IsExecutable = false;
                     break;
                 case UserActionIneffectual:
                     IsExecutable = false;
                     return UserActionResult.Success();
                 default:
+                    IsExecutable = false;
                     rollingResult.Merge(UserActionResult.Error(new InvalidOperationException($"Invalid resolved action outcome: {actionOutcome}")));
                     break;
             }

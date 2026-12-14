@@ -1,17 +1,26 @@
 ﻿using Laminar.Contracts.Base.ActionSystem;
-using Laminar.Contracts.Scripting;
-using Laminar.Contracts.Scripting.NodeWrapping;
 using Laminar.Domain.Exceptions;
 
 namespace Laminar.Implementation.Scripting.UserActions;
 
-internal readonly struct DeleteNodeAction(INodeContainer nodeContainer, INodeCollection nodes) : IUserAction
+internal readonly struct DeleteNodeAction(string nodeKey) : IUserAction
 {
-    public INodeContainer NodeContainer { get; } = nodeContainer;
+    public string NodeKey => nodeKey;
     
-    public Task<IUserActionExecutionOutcome> Execute(IActionContext context) => Task.FromResult(nodes.DeleteNode(NodeContainer)
-        ? IUserActionExecutionOutcome.Success(new AddNodeAction(NodeContainer, nodes))
-        : IUserActionExecutionOutcome.Ineffectual());
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
+    {
+        if (context.TryGetRegisteredDependency<IScriptActionDependencies>() is not { NodeGraph: { } nodeGraph })
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(IScriptActionDependencies), this)));
+        }
 
-    public override string ToString() => $"Delete Node: {NodeContainer}";
+        if (!nodeGraph.TryGetNode(NodeKey, out var node) || !nodeGraph.DeleteNode(node))
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Ineffectual());
+        }
+
+        return Task.FromResult(IUserActionExecutionOutcome.Success(new AddNodeAction(node.PersistentData, NodeKey)));
+    }
+
+    public override string ToString() => $"Delete Node: {NodeKey}";
 }

@@ -1,4 +1,3 @@
-using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Domain.Notifications;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Scripting.NodeWrapping;
@@ -21,10 +20,9 @@ internal sealed class PluginDoesNotContainNodeNotification(NodeContainer nodeCon
 
     private async Task Dismiss()
     {
-        if (nodeContainer.Host is not { } context) return;
+        if (nodeContainer.Host is not { } context || !context.HostScript.NodeGraph.TryGetNodeKey(nodeContainer, out var key)) return;
 
-        var deleteResult =
-            await context.HostScript.ActionScope.ExecuteAction(new DeleteNodeAction(nodeContainer, context.Nodes)); 
+        var deleteResult = await context.HostScript.ActionScope.ExecuteAction(new DeleteNodeAction(key)); 
         
         if (deleteResult.Succeeded)
         {

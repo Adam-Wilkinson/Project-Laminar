@@ -4,6 +4,7 @@ using Laminar.Contracts.Scripting.Connection;
 using Laminar.Contracts.Scripting.NodeWrapping;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Base.ActionSystem;
+using Laminar.Implementation.Scripting.Connections;
 using Laminar.Implementation.Scripting.UserActions;
 using Laminar.PluginFramework.NodeSystem.Connectors;
 
@@ -15,7 +16,7 @@ internal class ScriptEditor(IEnumerable<IConnectionBridger> connectionBridgers) 
     {
         var newNode = script.Host.NodeManager.CreateNode(nodeContainer.Descriptor);
         newNode.Location.Value = location;
-        return new AddNodeAction(newNode, (IWritableNodeGraph)script.NodeGraph);
+        return new AddNodeAction(newNode.PersistentData);
     }
 
     public IUserAction? FindBridgeConnectorsAction(IScript script, IConnector connectorOne, IConnector connectorTwo)
@@ -34,23 +35,28 @@ internal class ScriptEditor(IEnumerable<IConnectionBridger> connectionBridgers) 
     }
 
     public IUserAction DeleteConnectionAction(IScript script, IConnection connection)
-        => new SeverConnectionAction(connection.OutputConnector, connection.InputConnector, (IWritableNodeGraph)script.NodeGraph);
+        => new SeverConnectionAction(connection.Data);
 
     public IUserAction DeleteNodeAction(IScript script, INodeContainer nodeContainer)
-        => new DeleteNodeAction(nodeContainer, (IWritableNodeGraph)script.NodeGraph);
+    {
+        if (!script.NodeGraph.TryGetNodeKey(nodeContainer, out var key))
+        {
+            throw new InvalidOperationException($"Cannot find node {nodeContainer} in script");
+        }
+        
+        return new DeleteNodeAction(key);
+    }
 
     public IUserAction AddSubTree(IScript script, INodeGraph subGraph)
     {
         List<IUserAction> actions =
         [
             .. subGraph.Nodes
-                .Select(node => new AddNodeAction(node, (IWritableNodeGraph)script.NodeGraph))
+                .Select(node => new AddNodeAction(node.PersistentData))
                 .Cast<IUserAction>(),
 
             .. subGraph.Connections
-                .Select(connection => new EstablishConnectionAction(connection.OutputConnector,
-                    connection.InputConnector,
-                    (IWritableNodeGraph)script.NodeGraph))
+                .Select(connection => new EstablishConnectionAction(connection.Data))
                 .Cast<IUserAction>()
         ];
 

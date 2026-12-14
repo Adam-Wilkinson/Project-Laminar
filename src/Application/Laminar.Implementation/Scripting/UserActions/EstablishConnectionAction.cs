@@ -1,57 +1,64 @@
 ﻿using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Contracts.Scripting;
 using Laminar.Domain.Exceptions;
 using Laminar.Implementation.Base.ActionSystem;
+using Laminar.Implementation.Scripting.Connections;
 using Laminar.PluginFramework.NodeSystem.Connectors;
 
 namespace Laminar.Implementation.Scripting.UserActions;
 
-internal readonly struct EstablishConnectionAction(
-    IOutputConnector outputConnector,
-    IInputConnector inputConnector,
-    IWritableNodeGraph writableNodeGraph)
-    : IUserAction
+internal readonly struct EstablishConnectionAction(ConnectionData connectionData) : IUserAction
 {
-    public IOutputConnector OutputConnector { get; } = outputConnector;
-
-    public IInputConnector InputConnector { get; } = inputConnector;
+    public ConnectionData ConnectionData => connectionData;
     
     public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
-        if (writableNodeGraph.ConnectionExists(InputConnector, OutputConnector, out _))
+        if (context.TryGetRegisteredDependency<IScriptActionDependencies>() is not { NodeGraph: { } nodeGraph })
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(IScriptActionDependencies), this)));
+        }
+        
+        if (!Connection.TryCreateFromData(connectionData, nodeGraph, out var connection))
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new InvalidOperationException("Unable to find connectors")));
+        }
+
+        var inputConnector = connection.InputConnector;
+        var outputConnector = connection.OutputConnector;
+        
+        if (nodeGraph.ConnectionExists(inputConnector, outputConnector, out _))
         {
             return Task.FromResult(IUserActionExecutionOutcome.Ineffectual());
         }
         
-        if (!OutputConnector.CanConnectTo(InputConnector) && !InputConnector.CanConnectTo(OutputConnector))
+        if (!outputConnector.CanConnectTo(inputConnector) && !inputConnector.CanConnectTo(outputConnector))
         {
-            return Task.FromResult(IUserActionExecutionOutcome.Error(new CouldNotConnectException(OutputConnector, InputConnector)));
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new CouldNotConnectException(outputConnector, inputConnector)));
         }
         
         List<IUserAction> totalRequiredActions = [];
-        if (InputConnector.Flags.HasFlag(ConnectorFlags.ConnectionsSaturated)
-            && writableNodeGraph.GetConnectionsTo(InputConnector).FirstOrDefault()?.OppositeConnector is IOutputConnector
-                problemOutputConnector)
+        if (inputConnector.Flags.HasFlag(ConnectorFlags.ConnectionsSaturated)
+            && nodeGraph.GetConnectionsTo(inputConnector).FirstOrDefault()?.Connection.Data is { } problemOutputConnection)
         {
-            totalRequiredActions.Add(new SeverConnectionAction(problemOutputConnector, InputConnector, writableNodeGraph));
+            totalRequiredActions.Add(new SeverConnectionAction(problemOutputConnection));
         }
 
-        if (OutputConnector.Flags.HasFlag(ConnectorFlags.ConnectionsSaturated)
-            && writableNodeGraph.GetConnectionsTo(OutputConnector).FirstOrDefault()?.OppositeConnector is IInputConnector
-                problemInputConnector)
+        if (outputConnector.Flags.HasFlag(ConnectorFlags.ConnectionsSaturated)
+            && nodeGraph.GetConnectionsTo(outputConnector).FirstOrDefault()?.Connection.Data is { } problemInputConnection)
         {
-            totalRequiredActions.Add(new SeverConnectionAction(OutputConnector, problemInputConnector, writableNodeGraph));
+            totalRequiredActions.Add(new SeverConnectionAction(problemInputConnection));
         }
 
         if (totalRequiredActions.Count == 0)
         {
-            return Task.FromResult(writableNodeGraph.TryConnect(OutputConnector, InputConnector, out _)
-                ? IUserActionExecutionOutcome.Success(new SeverConnectionAction(OutputConnector, InputConnector, writableNodeGraph))
-                : IUserActionExecutionOutcome.Error(new CouldNotConnectException(OutputConnector, InputConnector)));
+            return Task.FromResult(nodeGraph.TryConnect(outputConnector, inputConnector, out _)
+                ? IUserActionExecutionOutcome.Success(new SeverConnectionAction(connectionData))
+                : IUserActionExecutionOutcome.Error(new CouldNotConnectException(outputConnector, inputConnector)));
         }
         
         totalRequiredActions.Add(this);
         return new CompoundAction(totalRequiredActions).Execute(context);
     }
 
-    public override string ToString() => $"Establish Connection: {OutputConnector} -> {InputConnector}";
+    public override string ToString() => $"Establish Connection";
 }

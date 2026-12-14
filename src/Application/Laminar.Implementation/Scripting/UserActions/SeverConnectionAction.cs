@@ -1,29 +1,34 @@
 ﻿using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Contracts.Scripting;
 using Laminar.Domain.Exceptions;
-using Laminar.PluginFramework.NodeSystem.Connectors;
+using Laminar.Implementation.Scripting.Connections;
 
 namespace Laminar.Implementation.Scripting.UserActions;
 
-internal readonly struct SeverConnectionAction(
-    IOutputConnector outputConnector,
-    IInputConnector inputConnector,
-    IWritableNodeGraph writableNodeGraph)
-    : IUserAction
+internal readonly struct SeverConnectionAction(ConnectionData connectionData) : IUserAction
 {
-    public IOutputConnector OutputConnector { get; } = outputConnector;
-    
-    public IInputConnector InputConnector { get; } = inputConnector;
+    public ConnectionData ConnectionData => connectionData;
     
     public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
-        if (!writableNodeGraph.ConnectionExists(OutputConnector, InputConnector, out _))
+        if (context.TryGetRegisteredDependency<IScriptActionDependencies>() is not { NodeGraph: { } nodeGraph })
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(IScriptActionDependencies), this)));
+        }
+
+        if (!Connection.TryCreateFromData(connectionData, nodeGraph, out var connection))
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new InvalidOperationException("Unable to find connectors")));
+        }
+        
+        if (!nodeGraph.ConnectionExists(connection.OutputConnector, connection.InputConnector, out _))
         {
             return Task.FromResult(IUserActionExecutionOutcome.Ineffectual());
         }
         
-        writableNodeGraph.SeverConnection(OutputConnector, InputConnector);
-        return Task.FromResult(IUserActionExecutionOutcome.Success(new EstablishConnectionAction(OutputConnector, InputConnector, writableNodeGraph)));
+        nodeGraph.SeverConnection(connection.OutputConnector, connection.InputConnector);
+        return Task.FromResult(IUserActionExecutionOutcome.Success(new EstablishConnectionAction(connectionData)));
     }
   
-    public override string ToString() => $"Sever connection between {OutputConnector} and {InputConnector}";
+    public override string ToString() => $"Sever connection";
 }

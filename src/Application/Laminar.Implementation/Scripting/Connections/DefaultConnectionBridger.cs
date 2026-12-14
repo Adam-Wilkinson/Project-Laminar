@@ -8,8 +8,8 @@ namespace Laminar.Implementation.Scripting.Connections;
 
 internal class DefaultConnectionBridger : IConnectionBridger
 {
-    public IUserAction TryGetBridgeAction(IOutputConnector outputConnector, IInputConnector inputConnector, INodeGraph writableNodeGraph)
+    public IUserAction TryGetBridgeAction(IOutputConnector outputConnector, IInputConnector inputConnector, INodeGraph nodeGraph)
     {
-        return new EstablishConnectionAction(outputConnector, inputConnector, (IWritableNodeGraph)writableNodeGraph);
+        return new EstablishConnectionAction(new Connection(outputConnector, inputConnector, nodeGraph).Data);
     }
 }
