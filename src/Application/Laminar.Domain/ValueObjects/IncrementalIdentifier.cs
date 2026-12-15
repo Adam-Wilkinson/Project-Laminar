@@ -8,9 +8,8 @@ public static class IncrementalIdentifier
     {
         if (!MaxValues.TryGetValue(typeof(T), out var value))
         {
-            int newValue = 0;
-            MaxValues.Add(typeof(T), newValue);
-            value = newValue;
+            MaxValues.Add(typeof(T), 0);
+            value = 0;
         }
 
         MaxValues[typeof(T)] = value + 1;

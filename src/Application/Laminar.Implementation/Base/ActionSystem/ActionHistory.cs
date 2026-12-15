@@ -1,6 +1,9 @@
+using Laminar.Domain.ValueObjects;
+using Microsoft.Extensions.Logging;
+
 namespace Laminar.Implementation.Base.ActionSystem;
 
-internal class ActionHistory
+internal partial class ActionHistory(ILogger logger)
 {
     private readonly List<ActionHistoryEvent> _events = [];
     
@@ -9,7 +12,9 @@ internal class ActionHistory
     public int EventCount => _events.Count;
 
     public void AddEventAfterCursor(ActionHistoryEvent newEvent) => _events.Insert(CursorPosition, newEvent);
-    
+
+    public IncrementalIdentifier<ActionHistory> Id { get; } = IncrementalIdentifier.Next<ActionHistory>();
+
     public ActionHistoryEvent? GetNext(ActionHistoryTraversalType traversalType) => traversalType.Direction switch
     {
         HistoryTraversalDirection.Forwards => CursorPosition < _events.Count ? _events[CursorPosition] : null,
@@ -20,11 +25,15 @@ internal class ActionHistory
     public void ShiftCursor(ActionHistoryTraversalType traversalType)
     {
         CursorPosition += traversalType.Increment;
+        LogCursorMove(Id, traversalType, CursorPosition, EventCount);
     }
 
-    public void RegisterCompletedEvent(ActionHistoryEvent historyEvent)
+    public void InsertCompletedEvent(ActionHistoryEvent historyEvent)
     {
         _events.Insert(CursorPosition, historyEvent);
-        CursorPosition++;
+        ShiftCursor(ActionHistoryTraversalType.Redo);
     }
+
+    [LoggerMessage(LogLevel.Trace, "Action history {Id}: Shifted cursor in {Direction} direction, to {Position}/{EventCount}")]
+    partial void LogCursorMove(IncrementalIdentifier<ActionHistory> id, ActionHistoryTraversalType direction, int position, int eventCount);
 }

@@ -21,7 +21,7 @@ internal readonly struct AddNodeAction(IPersistentDictionary data, string? keyOv
         }
 
         var node = workspace.NodeManager.CreateNode(NodeData);
-        nodeGraph.AddNode(node);
+        nodeGraph.AddNode(node, keyOverride);
         
         if (!nodeGraph.TryGetNodeKey(node, out var key))
         {

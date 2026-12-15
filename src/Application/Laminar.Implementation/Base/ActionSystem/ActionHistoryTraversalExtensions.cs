@@ -1,8 +1,10 @@
 using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Domain.ValueObjects;
+using Microsoft.Extensions.Logging;
 
 namespace Laminar.Implementation.Base.ActionSystem;
 
-internal static class ActionHistoryTraversalExtensions
+internal static partial class ActionHistoryTraversalExtensions
 {
     extension(ActionHistory history)
     {
@@ -17,7 +19,8 @@ internal static class ActionHistoryTraversalExtensions
         public async Task<UserActionResult> MovePastEvent(
             ActionHistoryTraversalType traversalType, 
             ActionHistoryEvent targetEvent,
-            bool executeFinalEvent)
+            bool executeFinalEvent,
+            ILogger logger)
         {
             if (history.GetNext(traversalType) is not { } firstEvent)
             {
@@ -36,7 +39,8 @@ internal static class ActionHistoryTraversalExtensions
 
                 if (!rollingResult.Succeeded)
                 {
-                    rollingResult.Merge(await history.MovePastEvent(traversalType.Reverse, firstEvent, true));
+                    LogFailure(logger, history.Id);
+                    rollingResult.Merge(await history.MovePastEvent(traversalType.Reverse, firstEvent, true, logger));
                     return rollingResult;
                 }
             
@@ -60,15 +64,20 @@ internal static class ActionHistoryTraversalExtensions
             var result = UserActionResult.Success();
             while (history.GetNext(traversalType) is { } currentEvent)
             {
-                result.Merge(await currentEvent.Traverse(traversalType));
-                history.ShiftCursor(traversalType);
-                if (currentEvent.IsExecutable)
+                if (!currentEvent.IsExecutable)
                 {
-                    return result;
+                    history.ShiftCursor(traversalType);
+                    continue;
                 }
+                
+                result.Merge(await currentEvent.Traverse(traversalType));
+                break;
             }
 
             return result;
         }
     }
+
+    [LoggerMessage(LogLevel.Trace, "Action failure within history {Id}. Rolling back...")]
+    static partial void LogFailure(ILogger logger, IncrementalIdentifier<ActionHistory> id);
 }
