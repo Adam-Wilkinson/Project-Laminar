@@ -16,7 +16,6 @@ internal class UserActionScope(
     private readonly ActionHistory _history = new(logger);
     private readonly List<IUserActionSimplifier> _simplifiers = [];
     private readonly List<UserActionScope> _children = [];
-    private readonly ILogger<ActionHistoryEvent> _eventLogger = serviceProvider.GetRequiredService<ILogger<ActionHistoryEvent>>();
     
     private readonly ActionContext _context = new([.. dataRetrievers]);
     
@@ -51,7 +50,7 @@ internal class UserActionScope(
 
     public Task<UserActionResult> ExecuteAction(IUserAction action) 
         => NotifyIfError(new ActionHistoryEvent(action, _context, ActionHistoryTraversalType.Redo,
-            [_history, .._children.Select(x => x._history)], _eventLogger)
+            [_history, .._children.Select(x => x._history)], logger)
             .Traverse(ActionHistoryTraversalType.Redo));
 
     public Task<UserActionResult> Undo() 
@@ -66,7 +65,7 @@ internal class UserActionScope(
 
     public void RegisterUndoAction(IUserAction action)
         => _ = new ActionHistoryEvent(action, _context, ActionHistoryTraversalType.Undo,
-            [_history, .._children.Select(x => x._history)], _eventLogger);
+            [_history, .._children.Select(x => x._history)], logger);
 
     private async Task<UserActionResult> NotifyIfError(Task<UserActionResult> resultTask)
     {

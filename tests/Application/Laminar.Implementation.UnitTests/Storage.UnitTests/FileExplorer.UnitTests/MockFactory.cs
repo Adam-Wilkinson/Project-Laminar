@@ -1,6 +1,7 @@
 using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.PersistentData;
+using Laminar.Domain;
 using Laminar.Domain.Observables.Collections;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Storage.FileExplorer.Graph;
@@ -82,7 +83,7 @@ public static class MockFactory
         var persistentValue = Substitute.For<IPersistentValue<T>>();
 
         persistentValue.Value.Returns(value);
-        point.GetValue<T>().Returns(persistentValue);
+        point.GetValue<T>().Returns(new MayError<IPersistentValue<T>>(persistentValue));
 
         return point;
     }

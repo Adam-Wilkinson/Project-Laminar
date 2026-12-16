@@ -221,7 +221,7 @@ public class FileSystemGraphTests
 
             sut.Remove(item);
 
-            item.Received(1).OnDeleted();
+            item.Received(1).SetStatusInternal(Arg.Any<FileSystemGraph.MutationToken>(), FileSystemItemStatus.Deleted);
         }
     }
     
@@ -448,8 +448,9 @@ public class FileSystemGraphTests
             var persistentDictionary = MockFactory.CreateItemData();
             var existingItem = MockFactory.CreateItem();
             var childName = "Existing.txt";
+            var childNameData = MockFactory.CreateDataPoint(childName);
 
-            persistentDictionary[IFileSystemItemFactory.PersistenceNameKey].GetValue<string>().Value.Returns(childName);
+            persistentDictionary[IFileSystemItemFactory.PersistenceNameKey].Returns(childNameData);
 
             repository.TryGetItem(parent.Path.ChildPath(childName), out Arg.Any<IFileSystemItem?>()).Returns(x =>
             {

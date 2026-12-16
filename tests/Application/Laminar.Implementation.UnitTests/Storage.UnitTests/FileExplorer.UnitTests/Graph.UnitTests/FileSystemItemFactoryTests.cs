@@ -1,9 +1,13 @@
 using Laminar.Contracts.Base;
+using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.FileExplorer.Synchronization;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Contracts.Workspaces;
+using Laminar.Domain.Notifications;
+using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Storage.FileExplorer;
 using Laminar.Implementation.Storage.FileExplorer.Graph;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,20 +92,9 @@ public class FileSystemItemFactoryTests
         private const string RootName = "Root";
         
         [Fact]
-        public void ShouldCreateRootFolder()
-        {
-            var path = MockFactory.CreatePath(name: RootName);
-            var data = MockFactory.CreateItemData();
-            var sut = CreateFactory(dataFactory: CreateDataFactory(data));
-
-            var result = sut.CreateRootFolder(path);
-
-            result.Should().BeOfType<FileSystemRootFolder>();
-        }
-
-        [Fact]
         public void ShouldInitializePersistentData()
         {
+            var path = MockFactory.CreatePath(name: RootName);
             var data = MockFactory.CreateItemData();
             var name = MockFactory.CreateDataPoint<string>(RootName);
             var isFolder = MockFactory.CreateDataPoint<bool>(true);
@@ -110,7 +103,7 @@ public class FileSystemItemFactoryTests
 
             var sut = CreateFactory(dataFactory: CreateDataFactory(data));
 
-            sut.CreateRootFolder(RootName);
+            sut.CreateRootFolder(CreateFolderDefinition(path, data));
 
             name.Received(1).GetValueOrInitialize(RootName);
             isFolder.Received(1).GetValueOrInitialize(true);
@@ -157,6 +150,7 @@ public class FileSystemItemFactoryTests
     {
         var provider = new ServiceCollection()
             .AddLogging()
+            .AddSingleton(Substitute.For<IFileResourceFactory>())
             .AddSingleton(Substitute.For<IFileSystem>())
             .AddSingleton(Substitute.For<IFileSystemGraph>())
             .AddSingleton(Substitute.For<IPersistentDataManager>())
@@ -173,5 +167,14 @@ public class FileSystemItemFactoryTests
         var factory = Substitute.For<IEncodableDataFactory>();
         factory.GetEncodableData<IPersistentDictionary>().Returns(dictionary);
         return factory;
+    }
+
+    private static IFileSystemFolderDefinition CreateFolderDefinition(FileSystemPath path, IPersistentDictionary data)
+    {
+        var sut = Substitute.For<IFileSystemFolderDefinition>();
+        sut.Path.Returns(path);
+        sut.OnRenamed(Arg.Any<FileSystemPath>()).Returns(ModificationDecision.Proceed);
+        sut.Data.Returns(data);
+        return sut;
     }
 }

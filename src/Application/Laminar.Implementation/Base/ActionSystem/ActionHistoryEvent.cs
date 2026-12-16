@@ -7,7 +7,7 @@ internal sealed partial class ActionHistoryEvent
 {
     private readonly IActionContext _context;
     private readonly IReadOnlyList<ActionHistoryEventParticipant> _participants;
-    private readonly ILogger<ActionHistoryEvent> _logger;
+    private readonly ILogger _logger;
     
     private IUserAction _nextAction;
     private ActionHistoryTraversalType _nextExpectedTraversalType;
@@ -16,7 +16,7 @@ internal sealed partial class ActionHistoryEvent
         IActionContext context,
         ActionHistoryTraversalType firstTraversalType,
         IEnumerable<ActionHistory> participants,
-        ILogger<ActionHistoryEvent> logger)
+        ILogger logger)
     {
         _participants = [.. participants.Select(x => new ActionHistoryEventParticipant(x, this, firstTraversalType, logger))];
         _nextAction = originalAction;

@@ -132,11 +132,10 @@ public class PersistentDataPointTests
         {
             var sut = new PersistentDataPoint(Substitute.For<IEncodableDataFactory>());
 
-            var action = () => sut.GetValue<string>();
-
-            action.Should()
-                .Throw<InvalidOperationException>()
-                .WithMessage("*needs both a transcoder and encoded value*");
+            var asString = sut.GetValue<string>();
+            
+            asString.HasError.Should().BeTrue();
+            asString.Exception.Should().BeOfType<InvalidOperationException>();
         }
 
         [Fact]
@@ -150,10 +149,11 @@ public class PersistentDataPointTests
                 .Returns(value);
 
             var sut = new PersistentDataPoint(factory);
-
             sut.Decode(transcoder, "encoded");
             var result = sut.GetValue<string>();
-            result.Should().BeSameAs(value);
+            
+            result.HasError.Should().BeFalse();
+            result.Result.Should().BeSameAs(value);
         }
 
         [Fact]
@@ -177,7 +177,7 @@ public class PersistentDataPointTests
             var result1 = sut.GetValue<string>();
             var result2 = sut.GetValue<string>();
 
-            result2.Should().BeSameAs(result1);
+            result2.Result.Should().BeSameAs(result1.Result);
 
             factory.Received(1)
                 .GetValueFromEncoded<string>(

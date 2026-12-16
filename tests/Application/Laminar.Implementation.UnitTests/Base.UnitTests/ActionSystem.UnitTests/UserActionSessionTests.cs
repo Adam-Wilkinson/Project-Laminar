@@ -8,34 +8,22 @@ public class UserActionSessionTests
     public class ExecuteAction
     {
         [Fact]
-        public async Task ShouldExecuteActionThroughOwner()
-        {
-            var owner = Substitute.For<IUserActionSessionHost>();
-            var action = Substitute.For<IUserAction>();
-            var session = new UserActionSession(owner);
-            owner.ResolveExecutionAsync(action).Returns(IUserActionExecutionOutcome.Success(Substitute.For<IUserAction>()));
-            
-            await session.ExecuteAction(action);
-
-            await owner.Received(1).ResolveExecutionAsync(action);
-        }
-
-        [Fact]
         public async Task ShouldStoreInverseActionOnSuccess()
         {
             var owner = Substitute.For<IUserActionSessionHost>();
             var inverse = Substitute.For<IUserAction>();
             var action = Substitute.For<IUserAction>();
+            var context = Substitute.For<IActionContext>();
             var success = IUserActionExecutionOutcome.Success(inverse);
 
-            owner.ResolveExecutionAsync(action).Returns(success);
+            action.Execute(context).Returns(success);
 
-            var session = new UserActionSession(owner);
+            var session = new UserActionSession(owner, context);
 
             await session.ExecuteAction(action);
             await session.Reset();
 
-            await owner.Received(1).ResolveExecutionAsync(inverse);
+            await inverse.Received(1).Execute(context);
         }
 
         [Fact]
@@ -43,13 +31,15 @@ public class UserActionSessionTests
         {
             var owner = Substitute.For<IUserActionSessionHost>();
             var action = Substitute.For<IUserAction>();
-            owner.ResolveExecutionAsync(action).Returns(IUserActionExecutionOutcome.Ineffectual());
-            var session = new UserActionSession(owner);
+            var context = Substitute.For<IActionContext>();
+            action.Execute(context).Returns(IUserActionExecutionOutcome.Ineffectual());
+            var session = new UserActionSession(owner, context);
 
             await session.ExecuteAction(action);
             await session.Reset();
 
-            await owner.Received(1).ResolveExecutionAsync(Arg.Any<IUserAction>());
+            session.Dispose();
+            owner.DidNotReceive().RegisterUndoAction(Arg.Any<IUserAction>());
         }
     }
 
@@ -59,21 +49,24 @@ public class UserActionSessionTests
         public async Task ShouldReplayUndoActionsInLifoOrder()
         {
             var owner = Substitute.For<IUserActionSessionHost>();
-            var undo1 = Substitute.For<IUserAction>();
-            var undo2 = Substitute.For<IUserAction>();
-            var session = new UserActionSession(owner);
-
-            owner.ResolveExecutionAsync(Arg.Any<IUserAction>()).Returns(IUserActionExecutionOutcome.Success(undo1));
-            await session.ExecuteAction(Substitute.For<IUserAction>());
-            owner.ResolveExecutionAsync(Arg.Any<IUserAction>()).Returns(IUserActionExecutionOutcome.Success(undo2));
-            await session.ExecuteAction(Substitute.For<IUserAction>());
+            var actionOne = Substitute.For<IUserAction>();
+            var actionTwo = Substitute.For<IUserAction>();
+            var undoOne = Substitute.For<IUserAction>();
+            var undoTwo = Substitute.For<IUserAction>();
+            var context = Substitute.For<IActionContext>();
+            actionOne.Execute(context).Returns(IUserActionExecutionOutcome.Success(undoOne));
+            actionTwo.Execute(context).Returns(IUserActionExecutionOutcome.Success(undoTwo));
+            var session = new UserActionSession(owner, context);
+            
+            await session.ExecuteAction(actionOne);
+            await session.ExecuteAction(actionTwo);
 
             await session.Reset();
 
             Received.InOrder(async () =>
             {
-                await owner.ResolveExecutionAsync(undo2);
-                await owner.ResolveExecutionAsync(undo1);
+                await undoTwo.Execute(context);
+                await undoOne.Execute(context);
             });
         }
 
@@ -81,11 +74,12 @@ public class UserActionSessionTests
         public async Task ShouldDoNothingWhenNoUndoActions()
         {
             var owner = Substitute.For<IUserActionSessionHost>();
-            var session = new UserActionSession(owner);
+            var context = Substitute.For<IActionContext>();
+            var session = new UserActionSession(owner, context);
 
             await session.Reset();
 
-            await owner.DidNotReceive().ResolveExecutionAsync(Arg.Any<IUserAction>());
+            owner.DidNotReceive().RegisterUndoAction(Arg.Any<IUserAction>());
         }
     }
 
@@ -95,14 +89,17 @@ public class UserActionSessionTests
         public async Task ShouldRegisterCompoundUndoActionWhenStackNotEmpty()
         {
             var owner = Substitute.For<IUserActionSessionHost>();
-            var action1 = Substitute.For<IUserAction>();
-            var action2 = Substitute.For<IUserAction>();
-            var session = new UserActionSession(owner);
+            var actionOne = Substitute.For<IUserAction>();
+            var actionTwo = Substitute.For<IUserAction>();
+            var undoOne = Substitute.For<IUserAction>();
+            var undoTwo = Substitute.For<IUserAction>();
+            var context = Substitute.For<IActionContext>();
+            actionOne.Execute(context).Returns(IUserActionExecutionOutcome.Success(undoOne));
+            actionTwo.Execute(context).Returns(IUserActionExecutionOutcome.Success(undoTwo));
+            var session = new UserActionSession(owner, context);
 
-            owner.ResolveExecutionAsync(Arg.Any<IUserAction>()).Returns(IUserActionExecutionOutcome.Success(action1));
-            await session.ExecuteAction(Substitute.For<IUserAction>());
-            owner.ResolveExecutionAsync(Arg.Any<IUserAction>()).Returns(IUserActionExecutionOutcome.Success(action2));
-            await session.ExecuteAction(Substitute.For<IUserAction>());
+            await session.ExecuteAction(actionOne);
+            await session.ExecuteAction(actionTwo);
 
             session.Dispose();
 
@@ -114,27 +111,12 @@ public class UserActionSessionTests
         public void ShouldNotRegisterUndoActionWhenStackEmpty()
         {
             var owner = Substitute.For<IUserActionSessionHost>();
-            var session = new UserActionSession(owner);
+            var context = Substitute.For<IActionContext>();
+            var session = new UserActionSession(owner, context);
 
             session.Dispose();
 
             owner.DidNotReceive().RegisterUndoAction(Arg.Any<IUserAction>());
-        }
-
-        [Fact]
-        public async Task ShouldRegisterSingleCompoundUndoActionAfterSimplification()
-        {
-            var owner = Substitute.For<IUserActionSessionHost>();
-            var action = Substitute.For<IUserAction>();
-            var session = new UserActionSession(owner);
-
-            owner.ResolveExecutionAsync(action).Returns(IUserActionExecutionOutcome.Success(Substitute.For<IUserAction>()));
-
-            await session.ExecuteAction(action);
-
-            session.Dispose();
-
-            owner.Received(1).Simplify(Arg.Any<List<IUserAction>>());
         }
     }
 }
