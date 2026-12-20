@@ -18,7 +18,7 @@ internal sealed class PluginHost(
     ITypeInfoStore typeInfoStore,
     IDataInterfaceFactory dataInterfaceFactory,
     ISerializer serializer)
-    : IPluginHost, IPluginInstallation
+    : IPluginInstallation
 {
     private readonly List<(ILoadedNodeInfo nodeInfo, string categoryPath)> _installedNodes = [];
     private readonly List<Type> _loadedTypeInfos = [];

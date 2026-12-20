@@ -36,7 +36,7 @@ internal sealed class PluginManager : IPluginManager
         _host = host;
         _dataFactory = dataFactory;
         
-        _userInstalledPlugins = new WritableInstalledPluginCollection(host);
+        _userInstalledPlugins = new WritableInstalledPluginCollection(host, exceptionHandler);
         _actionScope = host.ActionScope.AddContextDependency(new PluginActionDependencies(host, library, _userInstalledPlugins));
         StartupTask = Startup();
     }
@@ -116,6 +116,6 @@ internal sealed class PluginManager : IPluginManager
             return;
         }
         
-        _userInstalledPlugins.Add(plugin.Name, newPlugin);
+        _userInstalledPlugins.Add(newPlugin);
     }
 }

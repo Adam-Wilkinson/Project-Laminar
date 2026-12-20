@@ -5,7 +5,7 @@ namespace Laminar.Implementation.Workspaces.PluginLoading;
 
 public interface IWritableInstalledPluginCollection : IInstalledPluginCollection
 {
-    public void Add(string pluginId, IPluginInstallation installation);
+    public void Add(IPluginInstallation installation);
     
     public bool TryGetInstallation(string pluginId, [MaybeNullWhen(false)] out IPluginInstallation installation);
     

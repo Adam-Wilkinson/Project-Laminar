@@ -36,7 +36,7 @@ internal readonly struct InstallPluginAction(VersionedPluginId pluginId) : IUser
             return IUserActionExecutionOutcome.Error(ex);
         }
 
-        dependencies.UserInstalledPluginsById.Add(pluginId.Name, newPlugin);
+        dependencies.UserInstalledPluginsById.Add(newPlugin);
         return IUserActionExecutionOutcome.Success(new UninstallPluginAction(pluginId.Name));
     }
 }

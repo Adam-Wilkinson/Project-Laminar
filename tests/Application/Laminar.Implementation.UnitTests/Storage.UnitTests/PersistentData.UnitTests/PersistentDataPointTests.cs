@@ -339,7 +339,7 @@ public class PersistentDataPointTests
         }
 
         [Fact]
-        public void ShouldReencodeForDifferentTranscoder()
+        public void ShouldReEncodeForDifferentTranscoder()
         {
             var transcoder1 = Substitute.For<IPersistentDataTranscoder>();
             var transcoder2 = Substitute.For<IPersistentDataTranscoder>();
