@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Runtime.CompilerServices;
+using Corvus.Text.Json;
 using Laminar.Contracts.Base;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Workspaces;
@@ -7,54 +9,93 @@ using Laminar.Domain;
 using Laminar.Domain.Exceptions;
 using Laminar.Domain.ValueObjects;
 using Laminar.PluginFramework.Json;
+using Microsoft.Extensions.Logging;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading.Repositories;
 
-public class LocalPluginSource(
-    string id, 
+internal sealed class LocalPluginSource(
+    string name, 
     FileSystemPath path, 
     IFileSystem fileSystem,
     IExceptionHandler handler,
-    IPluginInstaller installer) : IPluginSource
+    IPluginInstaller installer,
+    ILogger<LocalPluginSource> logger) : IPluginSource
 {
     private readonly Dictionary<VersionedPluginId, RepositoryPluginDetails> _pluginDetails = new();
     
-    public string Name { get; } = id;
+    public string Name { get; } = name;
 
     public IReadOnlyCollection<VersionedPluginId> Plugins => _pluginDetails.Keys;
     
-    public async IAsyncEnumerable<VersionedPluginId> Reload()
+    public async IAsyncEnumerable<VersionedPluginId> Reload([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        _pluginDetails.Clear();
         foreach (var pluginFile in fileSystem.EnumerateChildren(path, "*.plpkg"))
         {
-            await using var fileStream = File.OpenRead(pluginFile);
+            cancellationToken.ThrowIfCancellationRequested();
+            
+            await using var fileStream = fileSystem.OpenRead(pluginFile);
             await using var zipArchive = new ZipArchive(fileStream, ZipArchiveMode.Read);
             if (zipArchive.GetEntry("manifest.json") is not { } manifestEntry)
             {
-                await handler.OnExceptionAsync(new InvalidPluginFormatException(pluginFile.NameAndExtension));
+                await handler.OnExceptionAsync(new InvalidPluginFormatException(pluginFile.NameAndExtension), cancellationToken);
                 continue;
             }
 
-            var manifestStream = await manifestEntry.OpenAsync();
-            var manifest = ManifestData.Parse(manifestStream);
-            var pluginId = new VersionedPluginId((string)manifest.Id, new SemanticVersion((string)manifest.Version));
-            _pluginDetails.Add(pluginId, new RepositoryPluginDetails(manifest, pluginFile));
+            await using var manifestStream = await manifestEntry.OpenAsync(cancellationToken);
+
+            ManifestData manifest;
+            try
+            {
+                manifest = ManifestData.Parse(manifestStream); 
+            }
+            catch (JsonException ex)
+            {
+                await handler.OnExceptionAsync(ex, cancellationToken);
+                continue;
+            }
+            
+            VersionedPluginId pluginId;
+            try
+            {
+                pluginId = new VersionedPluginId((string)manifest.Id, new SemanticVersion((string)manifest.Version));
+            }
+            catch (Exception ex) when (ex is FormatException or InvalidOperationException)
+            {
+                await handler.OnExceptionAsync(ex, cancellationToken);
+                continue;
+            }
+            
+            if (!_pluginDetails.TryAdd(pluginId, new RepositoryPluginDetails(manifest, pluginFile)))
+            {
+                logger.LogWarning("Plugin {PluginId} has already been added in this reload, skipping", pluginId);
+                continue;
+            }
+            
             yield return pluginId;
         }
     }
 
     public bool HasPlugin(VersionedPluginId plugin) => _pluginDetails.ContainsKey(plugin);
 
-    public Task<MayError<IPluginInstallation>> InstallPlugin(
+    public async Task<MayError<IPluginInstallation>> InstallPlugin(
         VersionedPluginId pluginId,
-        IWorkspace workspace,
+        IPluginModificationContext context,
         CancellationToken cancellationToken = default)
     {
-        return installer.InstallFromArchive(File.OpenRead(_pluginDetails[pluginId].PackagePath), pluginId, workspace);
+        if (!_pluginDetails.TryGetValue(pluginId, out var pluginDetails))
+        {
+            return new MayError<IPluginInstallation>(new PluginNotFoundException(pluginId, Name));
+        }
+        
+        await using var archiveStream = fileSystem.OpenRead(pluginDetails.PackagePath);
+        return await installer.InstallFromArchive(archiveStream, pluginId, context, cancellationToken);
     }
 
-    public Task<ManifestData> GetManifest(VersionedPluginId plugin, CancellationToken cancellationToken = default)
-        => Task.FromResult(_pluginDetails[plugin].Manifest);
+    public Task<ManifestData> GetManifest(VersionedPluginId plugin, CancellationToken cancellationToken = default) =>
+        _pluginDetails.TryGetValue(plugin, out var pluginDetails)
+            ? Task.FromResult(pluginDetails.Manifest)
+            : Task.FromException<ManifestData>(new PluginNotFoundException(plugin, Name));
 
     private record RepositoryPluginDetails(ManifestData Manifest, FileSystemPath PackagePath);
 }

@@ -8,13 +8,13 @@ public interface IPluginSource
 {
     public string Name { get; }
     
-    public IAsyncEnumerable<VersionedPluginId> Reload();
+    public IAsyncEnumerable<VersionedPluginId> Reload(CancellationToken cancellationToken = default);
     
     public IReadOnlyCollection<VersionedPluginId> Plugins { get; }
     
     public bool HasPlugin(VersionedPluginId plugin);
     
-    public Task<MayError<IPluginInstallation>> InstallPlugin(VersionedPluginId pluginId, IWorkspace workspace, CancellationToken cancellationToken = default);
+    public Task<MayError<IPluginInstallation>> InstallPlugin(VersionedPluginId pluginId, IPluginModificationContext context, CancellationToken cancellationToken = default);
     
     public Task<ManifestData> GetManifest(VersionedPluginId plugin, CancellationToken cancellationToken = default);
 }

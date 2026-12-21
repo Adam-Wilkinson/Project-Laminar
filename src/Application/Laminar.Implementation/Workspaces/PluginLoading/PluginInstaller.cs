@@ -1,7 +1,6 @@
-using System.IO.Compression;
 using System.Reflection;
+using Laminar.Contracts.Base;
 using Laminar.Contracts.Storage.IO;
-using Laminar.Contracts.Workspaces;
 using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain;
 using Laminar.Domain.ValueObjects;
@@ -11,31 +10,44 @@ using Microsoft.Extensions.Logging;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-public class PluginInstaller(
+internal sealed class PluginInstaller(
     IFileSystem fileSystem, 
-    ISharedPluginContext context,
-    IPluginHostFactory pluginHostFactory,
+    IAssemblyTypeScanner assemblyTypeScanner,
+    ISharedPluginContext sharedContext,
     ILogger<PluginInstaller> logger) : IPluginInstaller
 {
     public async Task<MayError<IPluginInstallation>> InstallFromFolder(
         FileSystemPath pluginPath, 
         VersionedPluginId pluginId,
-        IWorkspace host)
+        IPluginModificationContext context,
+        CancellationToken cancellationToken)
     {
         var manifestPath = pluginPath.ChildPath("manifest.json");
-        if (!fileSystem.Exists(manifestPath)) throw new InvalidOperationException("Could not find plugin manifest");
-        await using var manifestFile = File.OpenRead(manifestPath);
+        if (!fileSystem.Exists(manifestPath))
+            return new MayError<IPluginInstallation>(new InvalidOperationException("Could not find plugin manifest"));
+        
+        await using var manifestFile = fileSystem.OpenRead(manifestPath);
+        cancellationToken.ThrowIfCancellationRequested();
         var manifest = ManifestData.Parse(manifestFile);
         var entrypointPath = pluginPath.ChildPath((string)manifest.Entrypoint);
-        var pluginLoadContext = new PluginLoadContext(entrypointPath, context.DefaultLoadContext);
-        var pluginAssembly = pluginLoadContext.LoadFromAssemblyPath(entrypointPath);
 
-        using var _ = pluginHostFactory.CreatePluginRegistrationScope();
-        var pluginHost = pluginHostFactory.GetPluginHost(pluginId, host.NodeManager);
-        var implementations = 0;
-        foreach (var type in pluginAssembly.GetTypes())
+        var installation = new PluginInstallation(pluginId, entrypointPath, context, sharedContext.DefaultLoadContext);
+
+        Type[] assemblyTypes;
+        try
         {
-            if (!typeof(IPlugin).IsAssignableFrom(type) || type.IsInterface) continue;
+            assemblyTypes = assemblyTypeScanner.GetTypes(installation.PluginAssembly);
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            await installation.DisposeAsync();
+            return new MayError<IPluginInstallation>(ex);
+        }
+        
+        foreach (var type in assemblyTypes)
+        {
+            if (!typeof(IPlugin).IsAssignableFrom(type) || type.IsInterface || type.IsAbstract ||
+                type.ContainsGenericParameters) continue;
 
             if (type.GetConstructor(BindingFlags.Public | BindingFlags.Instance, []) is null)
             {
@@ -43,39 +55,41 @@ public class PluginInstaller(
                 continue;
             }
 
-            if (Activator.CreateInstance(type) is not IPlugin implementation)
-            {
-                logger.LogWarning("Unknown error creating type {Type}", type);
-                continue;
-            }
-
             try
             {
-                implementation.Register(pluginHost);
-                implementations++;
+                if (Activator.CreateInstance(type) is not IPlugin implementation)
+                {
+                    logger.LogWarning("Unknown error creating type {Type}", type);
+                    continue;
+                }
+                
+                installation.AddImplementation(implementation);
             }
             catch (Exception ex)
             {
+                await installation.DisposeAsync();
                 return new MayError<IPluginInstallation>(ex);
             }
         }
         
-        if (implementations == 0)
+        if (!installation.HasImplementations)
         {
+            await installation.DisposeAsync();
             return new MayError<IPluginInstallation>(
                 new InvalidOperationException($"The plugin at path '{pluginPath}' has no implementation"));
         }
 
-        return new MayError<IPluginInstallation>(pluginHost);
+        return new MayError<IPluginInstallation>(installation);
     }
 
     public async Task<MayError<IPluginInstallation>> InstallFromArchive(
         Stream archiveStream, 
         VersionedPluginId pluginId,
-        IWorkspace workspace)
+        IPluginModificationContext context,
+        CancellationToken cancellationToken)
     {
-        var pluginPath = context.OfflineCacheLocation.ChildPath(pluginId.Name).ChildPath(pluginId.Version.ToString());
-        await ZipFile.ExtractToDirectoryAsync(archiveStream, pluginPath);
-        return await InstallFromFolder(pluginPath, pluginId, workspace);
+        var pluginPath = sharedContext.OfflineCacheLocation.ChildPath(pluginId.Name).ChildPath(pluginId.Version.ToString());
+        await fileSystem.ExtractZipToDirectoryAsync(archiveStream, pluginPath, cancellationToken);
+        return await InstallFromFolder(pluginPath, pluginId, context, cancellationToken);
     }
 }

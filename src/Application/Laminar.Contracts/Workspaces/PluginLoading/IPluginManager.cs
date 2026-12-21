@@ -10,6 +10,8 @@ public interface IPluginManager
 
     public INotifications Notifications { get; }
 
+    public IPluginModificationScope CreatePluginModificationScope();
+    
     public IInstalledPluginCollection InstalledPlugins { get; }
     
     public Task<UserActionResult> EnsurePluginInstalled(VersionedPluginId pluginId);

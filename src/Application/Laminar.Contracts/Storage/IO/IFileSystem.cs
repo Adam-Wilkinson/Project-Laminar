@@ -22,6 +22,8 @@ public interface IFileSystem
 
     public Task<byte[]> ReadBytesAsync(FileSystemPath path, CancellationToken cancellationToken = default);
     
+    public Stream OpenRead(FileSystemPath path);
+    
     public byte[] ReadBytes(FileSystemPath path);
     
     public long GetFileSize(FileSystemPath path);
@@ -40,7 +42,9 @@ public interface IFileSystem
     
     public void Delete(FileSystemPath path);
     
-    string GetNameWithoutExtension(FileSystemPath path);
+    public string GetNameWithoutExtension(FileSystemPath path);
     
-    string GetExtension(FileSystemPath path);
+    public string GetExtension(FileSystemPath path);
+    
+    public Task ExtractZipToDirectoryAsync(Stream zipStream, FileSystemPath path, CancellationToken cancellationToken = default);
 }

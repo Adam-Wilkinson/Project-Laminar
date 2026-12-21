@@ -30,9 +30,9 @@ public static class LaminarServices
             
         .AddSingleton<IDataInterfaceFactory, DataInterfaceFactory>()
         .AddSingleton<ITypeInfoStore, TypeInfoStore>()
+        .AddSingleton<IAssemblyTypeScanner, AssemblyTypeScanner>()
             
         .AddSingleton<IPluginStartupService, PluginStartupService>()
-        .AddSingleton<IPluginHostFactory, PluginHostFactory>()
         .AddSingleton<ISharedPluginContext, SharedPluginContext>()
         .AddSingleton<IPluginLibrary, PluginLibrary>()
         .AddSingleton<IPluginSourceFactory, PluginSourceFactory>()

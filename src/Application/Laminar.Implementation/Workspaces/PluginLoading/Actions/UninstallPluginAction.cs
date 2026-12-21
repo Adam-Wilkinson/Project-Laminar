@@ -1,24 +1,26 @@
 using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Domain.Exceptions;
+using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading.Actions;
 
 internal readonly struct UninstallPluginAction(string pluginId) : IUserAction
 {
-    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
+    public async Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
         if (context.TryGetRegisteredDependency<PluginActionDependencies>() is not { } dependencies)
         {
-            return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(PluginActionDependencies), this)));
+            return IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(PluginActionDependencies), this));
         }
 
-        using var _ = dependencies.UserInstalledPluginsById.CreateModificationScope();
-        if (!dependencies.UserInstalledPluginsById.Remove(pluginId, out var plugin))
+        using var scope = dependencies.Workspace.PluginManager.CreatePluginModificationScope();
+        
+        if (dependencies.UserInstalledPluginsById.GetPluginVersion(pluginId) is not { } installedVersion
+            || !await scope.ModificationContext.RemovePlugin(pluginId))
         {
-            return Task.FromResult(IUserActionExecutionOutcome.Ineffectual());
+            return IUserActionExecutionOutcome.Ineffectual();
         }
         
-        plugin.Uninstall();
-        return Task.FromResult(IUserActionExecutionOutcome.Success(new InstallPluginAction(plugin.PluginId)));
+        return IUserActionExecutionOutcome.Success(new InstallPluginAction(new VersionedPluginId(pluginId, installedVersion)));
     }
 }

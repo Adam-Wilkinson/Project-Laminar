@@ -3,7 +3,8 @@ using System.Runtime.Loader;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-internal sealed class PluginLoadContext(string pluginPath, AssemblyLoadContext? defaultLoadContext) : AssemblyLoadContext
+internal sealed class PluginLoadContext(string pluginPath, AssemblyLoadContext? defaultLoadContext) 
+    : AssemblyLoadContext(isCollectible: true)
 {
     private readonly AssemblyDependencyResolver _resolver = new(pluginPath);
 

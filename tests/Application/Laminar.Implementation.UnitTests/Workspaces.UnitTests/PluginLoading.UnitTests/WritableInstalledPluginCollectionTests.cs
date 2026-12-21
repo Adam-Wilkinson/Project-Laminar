@@ -574,5 +574,4 @@ public class WritableInstalledPluginCollectionTests
         sut.Changed += (_, args) => changes.Add(args);
         return changes;
     }
-
 }

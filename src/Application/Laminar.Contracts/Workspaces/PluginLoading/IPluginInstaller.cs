@@ -8,10 +8,12 @@ public interface IPluginInstaller
     public Task<MayError<IPluginInstallation>> InstallFromArchive(
         Stream archiveStream, 
         VersionedPluginId pluginId,
-        IWorkspace workspace);
+        IPluginModificationContext context, 
+        CancellationToken cancellationToken = default);
     
     public Task<MayError<IPluginInstallation>> InstallFromFolder(
         FileSystemPath directory, 
         VersionedPluginId pluginId,
-        IWorkspace workspace);
+        IPluginModificationContext context,
+        CancellationToken cancellationToken = default);
 }

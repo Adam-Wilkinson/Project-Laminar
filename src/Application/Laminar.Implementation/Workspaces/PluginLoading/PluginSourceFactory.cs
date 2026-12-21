@@ -1,23 +1,18 @@
-using Laminar.Contracts.Base;
-using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Workspaces.PluginLoading.Repositories;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-public class PluginSourceFactory(
-    IFileSystem fileSystem,
-    IExceptionHandler exceptionHandler,
-    ISharedPluginContext sharedPluginContext,
-    IPluginInstaller pluginInstaller) : IPluginSourceFactory
+public class PluginSourceFactory(IServiceProvider serviceProvider) : IPluginSourceFactory
 {
     private const string IdKey = "id";
     private const string PathKey = "path";
     private const string ProviderKey = "provider";
 
-    public IPluginSource OfflineCache { get; } = new OfflineCacheSource(fileSystem, sharedPluginContext, pluginInstaller);
+    public IPluginSource OfflineCache { get; } = ActivatorUtilities.CreateInstance<OfflineCacheSource>(serviceProvider);
 
     public IPluginSource FromPersistentData(IPersistentDictionary persistentDictionary)
     {
@@ -25,7 +20,7 @@ public class PluginSourceFactory(
         var path = persistentDictionary.GetValueOrThrow<FileSystemPath>(PathKey);
         return persistentDictionary.GetValueOrThrow<string>(ProviderKey) switch
         {
-            "filesystem" or "local" => new LocalPluginSource(id, path, fileSystem, exceptionHandler, pluginInstaller),
+            "filesystem" or "local" => ActivatorUtilities.CreateInstance<LocalPluginSource>(serviceProvider, id, path),
             var unknown => throw new InvalidOperationException($"Cannot create plugin repository for type {unknown}")
         };
     }

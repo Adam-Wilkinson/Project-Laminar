@@ -14,7 +14,7 @@ internal readonly struct InstallPluginAction(VersionedPluginId pluginId) : IUser
             return IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(PluginActionDependencies), this));
         }
         
-        using var _ = dependencies.UserInstalledPluginsById.CreateModificationScope();
+        using var pluginScope = dependencies.Workspace.PluginManager.CreatePluginModificationScope();
         var currentVersion = dependencies.Workspace.PluginManager.InstalledPlugins.GetPluginVersion(pluginId.Name);
         if (currentVersion is { } installedPluginVersion && installedPluginVersion == pluginId.Version)
         {
@@ -31,7 +31,7 @@ internal readonly struct InstallPluginAction(VersionedPluginId pluginId) : IUser
             return await new CompoundAction(new UninstallPluginAction(pluginId.Name), this).Execute(context);
         }
         
-        if (!(await pluginSource.InstallPlugin(pluginId, dependencies.Workspace)).TryGetResult(out var newPlugin, out var ex))
+        if (!(await pluginSource.InstallPlugin(pluginId, pluginScope.ModificationContext)).TryGetResult(out var newPlugin, out var ex))
         {
             return IUserActionExecutionOutcome.Error(ex);
         }

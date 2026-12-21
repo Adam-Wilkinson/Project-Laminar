@@ -8,6 +8,7 @@ using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Extensions;
 using Laminar.Implementation.Storage.FileExplorer.Notifications;
 using Laminar.Implementation.Workspaces.PluginLoading.Actions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
@@ -19,6 +20,7 @@ internal sealed class PluginManager : IPluginManager
     private readonly IUserActionScope _actionScope;
     private readonly IEncodableDataFactory _dataFactory;
     private readonly IPluginLibrary _pluginLibrary;
+    private readonly IServiceProvider _serviceProvider;
     
     private readonly NotificationManager _notificationManager = new();
     private readonly IWorkspace _host;
@@ -28,13 +30,15 @@ internal sealed class PluginManager : IPluginManager
         IPersistentList persistentData, 
         IPluginLibrary library, 
         IEncodableDataFactory dataFactory, 
-        IExceptionHandler exceptionHandler)
+        IExceptionHandler exceptionHandler,
+        IServiceProvider serviceProvider)
     {
         _persistentData = persistentData;
         _exceptionHandler = exceptionHandler;
         _pluginLibrary = library;
         _host = host;
         _dataFactory = dataFactory;
+        _serviceProvider = serviceProvider;
         
         _userInstalledPlugins = new WritableInstalledPluginCollection(host, exceptionHandler);
         _actionScope = host.ActionScope.AddContextDependency(new PluginActionDependencies(host, library, _userInstalledPlugins));
@@ -44,8 +48,11 @@ internal sealed class PluginManager : IPluginManager
     public Task StartupTask { get; }
 
     public INotifications Notifications => _notificationManager.Notifications;
-
+    
     public IInstalledPluginCollection InstalledPlugins => _userInstalledPlugins;
+    
+    public IPluginModificationScope CreatePluginModificationScope() =>
+        ActivatorUtilities.CreateInstance<PluginModificationScope>(_serviceProvider, _host, _userInstalledPlugins);
     
     public async Task<UserActionResult> EnsurePluginInstalled(VersionedPluginId pluginId)
     {
@@ -82,11 +89,12 @@ internal sealed class PluginManager : IPluginManager
     
     private async Task Startup()
     {
+        using var modificationScope = CreatePluginModificationScope();
         foreach (var pluginData in _persistentData)
         {
             try
             {
-                await InitializePluginFromData(pluginData);
+                await InitializePluginFromData(pluginData, modificationScope.ModificationContext);
             }
             catch (Exception ex)
             {
@@ -95,7 +103,7 @@ internal sealed class PluginManager : IPluginManager
         }
     }
 
-    private async Task InitializePluginFromData(IPersistentDataPoint data)
+    private async Task InitializePluginFromData(IPersistentDataPoint data, IPluginModificationContext context)
     {
         if (!VersionedPluginId.ReadPluginData(data).TryGetResult(out var plugin, out var dataReadException))
         {
@@ -110,7 +118,7 @@ internal sealed class PluginManager : IPluginManager
             return;
         }
 
-        if (!(await pluginSource.InstallPlugin(plugin, _host)).TryGetResult(out var newPlugin, out var installException))
+        if (!(await pluginSource.InstallPlugin(plugin, context)).TryGetResult(out var newPlugin, out var installException))
         {
             await _exceptionHandler.OnExceptionAsync(installException);
             return;
