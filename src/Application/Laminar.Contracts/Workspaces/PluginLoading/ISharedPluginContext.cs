@@ -15,4 +15,6 @@ public interface ISharedPluginContext
     public FileSystemPath OfflineCacheLocation { get; }
 
     public void Configure(FrontendDependency frontendDependency, Platforms currentPlatform, AssemblyLoadContext? assemblyLoadContext);
+
+    public Task<FileSystemPath?> ExtractPluginStreamToOfflineCache(Stream stream, VersionedPluginId pluginId, CancellationToken cancellationToken = default);
 }

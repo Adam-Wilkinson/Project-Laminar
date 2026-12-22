@@ -257,145 +257,6 @@ public class PluginInstallerTests
         }
     }
     
-    public class InstallFromArchive
-    {
-        [Fact]
-        public async Task ShouldExtractArchiveToPluginCacheLocation()
-        {
-            var cacheLocation = new FileSystemPath("/plugin-cache");
-            var sharedContext = CreateSharedContext(cacheLocation);
-            var pluginPath = cacheLocation
-                .ChildPath(TestPluginId.Name)
-                .ChildPath(TestPluginId.Version.ToString());
-
-            var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
-            fileSystem
-                .ExtractZipToDirectoryAsync(Arg.Any<Stream>(), Arg.Any<FileSystemPath>(), Arg.Any<CancellationToken>())
-                .Returns(Task.CompletedTask);
-
-            var sut = CreateFactory(
-                fileSystem: fileSystem,
-                assemblyTypeScanner: CreateScanner(typeof(ValidPlugin)),
-                sharedContext: sharedContext);
-
-            using var archive = new MemoryStream();
-
-            var result = await sut.InstallFromArchive(
-                archive,
-                TestPluginId,
-                CreateContext(),
-                CancellationToken.None);
-
-            await fileSystem.Received(1).ExtractZipToDirectoryAsync(
-                archive,
-                pluginPath,
-                CancellationToken.None);
-
-            result.HasError.Should().BeFalse();
-
-            await result.Result.DisposeAsync();
-        }
-
-        [Fact]
-        public async Task ShouldPassCancellationTokenToExtraction()
-        {
-            var cacheLocation = new FileSystemPath("/plugin-cache");
-            var fileSystem = Substitute.For<IFileSystem>();
-            var sut = CreateFactory(
-                fileSystem: fileSystem,
-                sharedContext: CreateSharedContext(cacheLocation));
-
-            using var archive = new MemoryStream();
-            using var cancellation = new CancellationTokenSource();
-
-            await sut.InstallFromArchive(
-                archive,
-                TestPluginId,
-                CreateContext(),
-                cancellation.Token);
-
-            await fileSystem.Received(1).ExtractZipToDirectoryAsync(
-                archive,
-                cacheLocation
-                    .ChildPath(TestPluginId.Name)
-                    .ChildPath(TestPluginId.Version.ToString()),
-                cancellation.Token);
-        }
-
-        [Fact]
-        public async Task ShouldInstallExtractedPlugin()
-        {
-            var cacheLocation = new FileSystemPath("/plugin-cache");
-            var pluginPath = cacheLocation
-                .ChildPath(TestPluginId.Name)
-                .ChildPath(TestPluginId.Version.ToString());
-
-            var fileSystem = CreateFileSystem(
-                pluginPath,
-                CreateManifest());
-
-            fileSystem.ExtractZipToDirectoryAsync(
-                    Arg.Any<Stream>(),
-                    Arg.Any<FileSystemPath>(),
-                    Arg.Any<CancellationToken>())
-                .Returns(Task.CompletedTask);
-
-            var scanner = CreateScanner(typeof(ValidPlugin));
-            var host = CreateHost();
-
-            var sut = CreateFactory(
-                fileSystem: fileSystem,
-                assemblyTypeScanner: scanner,
-                sharedContext: CreateSharedContext(cacheLocation));
-
-            using var archive = new MemoryStream();
-
-            var result = await sut.InstallFromArchive(
-                archive,
-                TestPluginId,
-                CreateContext(host),
-                CancellationToken.None);
-
-            result.Result.Should().NotBeNull();
-            result.Result.PluginId.Should().Be(TestPluginId);
-
-            scanner.Received(1).GetTypes(Arg.Any<Assembly>());
-
-            await host.DidNotReceive().DisposeAsync();
-
-            await result.Result.DisposeAsync();
-        }
-
-        [Fact]
-        public async Task ShouldPropagateExtractionException()
-        {
-            var exception = new InvalidOperationException("Extraction failed");
-            var fileSystem = Substitute.For<IFileSystem>();
-
-            fileSystem.ExtractZipToDirectoryAsync(
-                    Arg.Any<Stream>(),
-                    Arg.Any<FileSystemPath>(),
-                    Arg.Any<CancellationToken>())
-                .Returns(Task.FromException(exception));
-
-            var sut = CreateFactory(
-                fileSystem: fileSystem,
-                sharedContext: CreateSharedContext());
-
-            using var archive = new MemoryStream();
-
-            var action = () => sut.InstallFromArchive(
-                archive,
-                TestPluginId,
-                CreateContext(),
-                CancellationToken.None);
-
-            await action.Should().ThrowAsync<InvalidOperationException>()
-                .WithMessage("Extraction failed");
-        }
-    }
-
-
     private static PluginInstaller CreateFactory(
         IFileSystem? fileSystem = null,
         IAssemblyTypeScanner? assemblyTypeScanner = null,
@@ -412,13 +273,11 @@ public class PluginInstallerTests
     private static FileSystemPath CreatePluginPath() 
         => new(Path.GetDirectoryName(typeof(PluginInstallerTests).Assembly.Location)!);
 
-    private static FileSystemPath CreateEntrypointPath() 
-        => CreatePluginPath().ChildPath(Path.GetFileName(typeof(PluginInstallerTests).Assembly.Location));
-
     private static IPluginModificationContext CreateContext(ILifetimeControlledPluginHost? host = null)
     {
         var context = Substitute.For<IPluginModificationContext>();
-        context.GetHost(TestPluginId).Returns(host ?? CreateHost());
+        host ??= CreateHost();
+        context.GetHost(TestPluginId).Returns(host);
         return context;
     }
 
@@ -427,13 +286,6 @@ public class PluginInstallerTests
         var host = Substitute.For<ILifetimeControlledPluginHost>();
         host.DisposeAsync().Returns(ValueTask.CompletedTask);
         return host;
-    }
-
-    private static ISharedPluginContext CreateSharedContext(FileSystemPath? offlineCacheLocation = null)
-    {
-        var context = Substitute.For<ISharedPluginContext>();
-        context.OfflineCacheLocation.Returns(offlineCacheLocation ?? new FileSystemPath("/plugin-cache"));
-        return context;
     }
 
     private static MemoryStream CreateManifest(string? entrypoint = null)
@@ -496,19 +348,8 @@ public class PluginInstallerTests
         scanner.GetTypes(Arg.Any<Assembly>()).Returns(types);
         return scanner;
     }
-
-    private static void ConfigureSuccessfulInstallation(
-        IFileSystem fileSystem,
-        FileSystemPath pluginPath)
-    {
-        fileSystem.Exists(pluginPath.ChildPath(ManifestFileName))
-            .Returns(true);
-
-        fileSystem.OpenRead(pluginPath.ChildPath(ManifestFileName))
-            .Returns(CreateManifest());
-    }
     
-    public class ValidPlugin : IPlugin
+    private class ValidPlugin : IPlugin
     {
         public static int RegistrationCount { get; set; }
 
@@ -518,14 +359,14 @@ public class PluginInstallerTests
         }
     }
 
-    public abstract class AbstractPlugin : IPlugin
+    private abstract class AbstractPlugin : IPlugin
     {
         public abstract void Register(IPluginHost host);
     }
 
-    public class PluginWithoutParameterlessConstructor : IPlugin
+    private class PluginWithoutParameterlessConstructor : IPlugin
     {
-        public PluginWithoutParameterlessConstructor(string value)
+        public PluginWithoutParameterlessConstructor(string name)
         {
         }
 
@@ -534,14 +375,14 @@ public class PluginInstallerTests
         }
     }
 
-    public class GenericPlugin<T> : IPlugin
+    private class GenericPlugin<T> : IPlugin
     {
         public void Register(IPluginHost host)
         {
         }
     }
 
-    public class ThrowingPlugin : IPlugin
+    private class ThrowingPlugin : IPlugin
     {
         public ThrowingPlugin()
         {
@@ -553,12 +394,11 @@ public class PluginInstallerTests
         }
     }
 
-    public class RegistrationFailingPlugin : IPlugin
+    private class RegistrationFailingPlugin : IPlugin
     {
         public void Register(IPluginHost host)
         {
             throw new InvalidOperationException("Registration failed");
         }
     }
-
 }

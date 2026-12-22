@@ -14,7 +14,7 @@ public interface IPluginSource
     
     public bool HasPlugin(VersionedPluginId plugin);
     
-    public Task<MayError<IPluginInstallation>> InstallPlugin(VersionedPluginId pluginId, IPluginModificationContext context, CancellationToken cancellationToken = default);
+    public Task<MayError<IPluginInstallation>> InstallPlugin(VersionedPluginId pluginId, IPluginModificationContext context, CancellationToken ct = default);
     
     public Task<ManifestData> GetManifest(VersionedPluginId plugin, CancellationToken cancellationToken = default);
 }

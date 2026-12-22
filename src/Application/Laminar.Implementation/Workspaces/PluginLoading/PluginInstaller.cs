@@ -81,15 +81,4 @@ internal sealed class PluginInstaller(
 
         return new MayError<IPluginInstallation>(installation);
     }
-
-    public async Task<MayError<IPluginInstallation>> InstallFromArchive(
-        Stream archiveStream, 
-        VersionedPluginId pluginId,
-        IPluginModificationContext context,
-        CancellationToken cancellationToken)
-    {
-        var pluginPath = sharedContext.OfflineCacheLocation.ChildPath(pluginId.Name).ChildPath(pluginId.Version.ToString());
-        await fileSystem.ExtractZipToDirectoryAsync(archiveStream, pluginPath, cancellationToken);
-        return await InstallFromFolder(pluginPath, pluginId, context, cancellationToken);
-    }
 }

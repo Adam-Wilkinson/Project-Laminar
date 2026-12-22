@@ -66,13 +66,13 @@ internal sealed class OfflineCacheSource(
     public Task<MayError<IPluginInstallation>> InstallPlugin(
         VersionedPluginId pluginId, 
         IPluginModificationContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken ct = default)
     {
         var pluginPath = sharedContext.OfflineCacheLocation
             .ChildPath(pluginId.Name)
             .ChildPath(pluginId.Version.ToString());
         
-        return pluginInstaller.InstallFromFolder(pluginPath, pluginId, context, cancellationToken);
+        return pluginInstaller.InstallFromFolder(pluginPath, pluginId, context, ct);
     }
 
     public async Task<ManifestData> GetManifest(VersionedPluginId plugin, CancellationToken cancellationToken = default)

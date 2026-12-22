@@ -19,6 +19,7 @@ internal sealed class LocalPluginSource(
     IFileSystem fileSystem,
     IExceptionHandler handler,
     IPluginInstaller installer,
+    ISharedPluginContext sharedContext,
     ILogger<LocalPluginSource> logger) : IPluginSource
 {
     private readonly Dictionary<VersionedPluginId, RepositoryPluginDetails> _pluginDetails = new();
@@ -81,7 +82,7 @@ internal sealed class LocalPluginSource(
     public async Task<MayError<IPluginInstallation>> InstallPlugin(
         VersionedPluginId pluginId,
         IPluginModificationContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken ct = default)
     {
         if (!_pluginDetails.TryGetValue(pluginId, out var pluginDetails))
         {
@@ -89,7 +90,12 @@ internal sealed class LocalPluginSource(
         }
         
         await using var archiveStream = fileSystem.OpenRead(pluginDetails.PackagePath);
-        return await installer.InstallFromArchive(archiveStream, pluginId, context, cancellationToken);
+        if (await sharedContext.ExtractPluginStreamToOfflineCache(archiveStream, pluginId, ct) is not { } pluginPath)
+        {
+            return new MayError<IPluginInstallation>(new InvalidOperationException($"Unable to stream plugin {pluginId} to offline cache"));
+        }
+        
+        return await installer.InstallFromFolder(pluginPath, pluginId, context, ct);
     }
 
     public Task<ManifestData> GetManifest(VersionedPluginId plugin, CancellationToken cancellationToken = default) =>

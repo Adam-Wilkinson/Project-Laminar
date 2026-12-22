@@ -1,12 +1,14 @@
 using System.Runtime.Loader;
+using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain.DataManagement;
 using Laminar.Domain.ValueObjects;
 using Laminar.PluginFramework.Registration;
+using Microsoft.Extensions.Logging;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-public class SharedPluginContext : ISharedPluginContext
+public class SharedPluginContext(IFileSystem fileSystem, ILogger<SharedPluginContext> logger) : ISharedPluginContext
 {
     private bool _configured;
     private AssemblyLoadContext? _assemblyLoadContext;
@@ -31,5 +33,21 @@ public class SharedPluginContext : ISharedPluginContext
         _platforms = currentPlatform;
         
         _configured = true;
+    }
+
+    public async Task<FileSystemPath?> ExtractPluginStreamToOfflineCache(
+        Stream stream, 
+        VersionedPluginId pluginId, 
+        CancellationToken cancellationToken = default)
+    {
+        var targetPath = OfflineCacheLocation.ChildPath(pluginId.Name).ChildPath(pluginId.Version.ToString());
+        if (fileSystem.Exists(targetPath))
+        {
+            logger.LogWarning("Plugin version folder already exists at path {TargetPath}. Deleting existing folders", targetPath);
+            fileSystem.Delete(targetPath);
+        }
+
+        await fileSystem.ExtractZipToDirectoryAsync(stream, targetPath, cancellationToken);
+        return targetPath;
     }
 }
