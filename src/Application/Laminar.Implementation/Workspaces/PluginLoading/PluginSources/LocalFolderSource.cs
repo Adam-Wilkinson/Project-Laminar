@@ -1,26 +1,26 @@
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
-using Corvus.Text.Json;
 using Laminar.Contracts.Base;
 using Laminar.Contracts.Storage.IO;
-using Laminar.Contracts.Workspaces;
 using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain;
 using Laminar.Domain.Exceptions;
 using Laminar.Domain.ValueObjects;
 using Laminar.PluginFramework.Json;
 using Microsoft.Extensions.Logging;
+using CorvusJsonException = Corvus.Text.Json.JsonException;
+using SystemJsonException = System.Text.Json.JsonException;
 
-namespace Laminar.Implementation.Workspaces.PluginLoading.Repositories;
+namespace Laminar.Implementation.Workspaces.PluginLoading.PluginSources;
 
-internal sealed class LocalPluginSource(
+internal sealed class LocalFolderSource(
     string name, 
     FileSystemPath path, 
     IFileSystem fileSystem,
     IExceptionHandler handler,
     IPluginInstaller installer,
     ISharedPluginContext sharedContext,
-    ILogger<LocalPluginSource> logger) : IPluginSource
+    ILogger<LocalFolderSource> logger) : IPluginSource
 {
     private readonly Dictionary<VersionedPluginId, RepositoryPluginDetails> _pluginDetails = new();
     
@@ -30,6 +30,7 @@ internal sealed class LocalPluginSource(
     
     public async IAsyncEnumerable<VersionedPluginId> Reload([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _pluginDetails.Clear();
         foreach (var pluginFile in fileSystem.EnumerateChildren(path, "*.plpkg"))
         {
@@ -50,7 +51,7 @@ internal sealed class LocalPluginSource(
             {
                 manifest = ManifestData.Parse(manifestStream); 
             }
-            catch (JsonException ex)
+            catch (Exception ex) when (ex is CorvusJsonException or SystemJsonException)
             {
                 await handler.OnExceptionAsync(ex, cancellationToken);
                 continue;
@@ -64,6 +65,12 @@ internal sealed class LocalPluginSource(
             catch (Exception ex) when (ex is FormatException or InvalidOperationException)
             {
                 await handler.OnExceptionAsync(ex, cancellationToken);
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(pluginId.Name))
+            {
+                await handler.OnExceptionAsync(new InvalidOperationException("Empty plugin name"), cancellationToken);
                 continue;
             }
             

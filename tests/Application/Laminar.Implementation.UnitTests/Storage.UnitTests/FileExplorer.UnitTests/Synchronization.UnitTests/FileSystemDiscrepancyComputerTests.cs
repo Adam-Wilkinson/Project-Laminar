@@ -13,7 +13,7 @@ public class FileSystemDiscrepancyComputerTests
         [Fact]
         public void ShouldReportDeletedWhenItemNoLongerExists()
         {
-            var folder = MockFactory.CreateFolder();
+            var folder = FileSystemMockFactory.CreateFolder();
             var fileSystem = CreateFileSystem();
 
             fileSystem.Exists(folder.Path)
@@ -31,7 +31,7 @@ public class FileSystemDiscrepancyComputerTests
         [Fact]
         public void ShouldReturnNoChangesForUninitializedFolder()
         {
-            var folder = MockFactory.CreateFolder();
+            var folder = FileSystemMockFactory.CreateFolder();
             folder.Contents.Returns((IReadOnlyList<IFileSystemItem>?)null);
 
             var fileSystem = CreateFileSystem();
@@ -49,8 +49,8 @@ public class FileSystemDiscrepancyComputerTests
         [Fact]
         public void ShouldReportCreatedChildrenMissingFromFolder()
         {
-            var folder = MockFactory.CreateFolder(contents: []);
-            var newChildPath = MockFactory.CreatePath(name: "new-file.txt");
+            var folder = FileSystemMockFactory.CreateFolder(contents: []);
+            var newChildPath = FileSystemMockFactory.CreatePath(name: "new-file.txt");
 
             var fileSystem = CreateFileSystem();
 
@@ -72,8 +72,8 @@ public class FileSystemDiscrepancyComputerTests
         [Fact]
         public void ShouldNotReportExistingChildrenAsCreated()
         {
-            var (child, _) = MockFactory.CreateFile();
-            var folder = MockFactory.CreateFolder(contents: [child]);
+            var (child, _) = FileSystemMockFactory.CreateFile();
+            var folder = FileSystemMockFactory.CreateFolder(contents: [child]);
             var folderPath = folder.Path;
             var childPath = child.Path;
             
@@ -94,8 +94,8 @@ public class FileSystemDiscrepancyComputerTests
         [Fact]
         public void ShouldComputeNestedDiscrepancies()
         {
-            var childFolder = MockFactory.CreateFolder();
-            var root = MockFactory.CreateFolder(contents: [childFolder]);
+            var childFolder = FileSystemMockFactory.CreateFolder();
+            var root = FileSystemMockFactory.CreateFolder(contents: [childFolder]);
             var rootPath = root.Path;
             var childPath = childFolder.Path;
             
@@ -117,10 +117,10 @@ public class FileSystemDiscrepancyComputerTests
         [Fact]
         public void ShouldReportMultipleMissingChildren()
         {
-            var folder = MockFactory.CreateFolder(contents: []);
+            var folder = FileSystemMockFactory.CreateFolder(contents: []);
 
-            var firstPath = MockFactory.CreatePath(name: "first.txt");
-            var secondPath = MockFactory.CreatePath(name: "second.txt");
+            var firstPath = FileSystemMockFactory.CreatePath(name: "first.txt");
+            var secondPath = FileSystemMockFactory.CreatePath(name: "second.txt");
 
             var fileSystem = CreateFileSystem();
 

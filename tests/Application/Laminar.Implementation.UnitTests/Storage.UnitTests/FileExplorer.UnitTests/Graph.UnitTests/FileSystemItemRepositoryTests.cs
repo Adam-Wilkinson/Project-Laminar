@@ -22,7 +22,7 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldReturnAddedItem()
         {
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
             var sut = CreateRepository();
 
             sut.Add(Token, item);
@@ -36,8 +36,8 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldReturnChildItemWhenFolderIsAdded()
         {
-            var child = MockFactory.CreateItem();
-            var folder = MockFactory.CreateFolder(contents: [child]);
+            var child = FileSystemMockFactory.CreateItem();
+            var folder = FileSystemMockFactory.CreateFolder(contents: [child]);
             var sut = CreateRepository();
 
             sut.Add(Token, folder);
@@ -54,7 +54,7 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldAddItem()
         {
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
             var sut = CreateRepository();
 
             sut.Add(Token, item);
@@ -66,9 +66,9 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldRecursivelyAddFolderContents()
         {
-            var grandchild = MockFactory.CreateItem();
-            var childFolder = MockFactory.CreateFolder(contents: [grandchild]);
-            var folder = MockFactory.CreateFolder(contents: [childFolder]);
+            var grandchild = FileSystemMockFactory.CreateItem();
+            var childFolder = FileSystemMockFactory.CreateFolder(contents: [grandchild]);
+            var folder = FileSystemMockFactory.CreateFolder(contents: [childFolder]);
             var sut = CreateRepository();
 
             sut.Add(Token, folder);
@@ -83,7 +83,7 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldRemoveItem()
         {
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
             var sut = CreateRepository();
             sut.Add(Token, item);
 
@@ -95,9 +95,9 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldRecursivelyRemoveFolderContents()
         {
-            var grandchild = MockFactory.CreateItem();
-            var childFolder = MockFactory.CreateFolder(contents: [grandchild]);
-            var folder = MockFactory.CreateFolder(contents: [childFolder]);
+            var grandchild = FileSystemMockFactory.CreateItem();
+            var childFolder = FileSystemMockFactory.CreateFolder(contents: [grandchild]);
+            var folder = FileSystemMockFactory.CreateFolder(contents: [childFolder]);
             var sut = CreateRepository();
             sut.Add(Token, folder);
 
@@ -111,7 +111,7 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldIgnoreRemovingItemThatDoesNotExist()
         {
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
             var sut = CreateRepository();
 
             Action act = () => sut.Remove(Token, item);
@@ -125,7 +125,7 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldContainRemovedItem()
         {
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
             var sut = CreateRepository();
             sut.Add(Token, item);
             sut.Remove(Token, item);
@@ -139,8 +139,8 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldContainRemovedChildren()
         {
-            var child = MockFactory.CreateItem();
-            var folder = MockFactory.CreateFolder(contents: [child]);
+            var child = FileSystemMockFactory.CreateItem();
+            var folder = FileSystemMockFactory.CreateFolder(contents: [child]);
             var sut = CreateRepository();
             sut.Add(Token, folder);
 
@@ -157,7 +157,7 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldClearOutdatedItemsAfterDetach()
         {
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
             var sut = CreateRepository();
             sut.Add(Token, item);
             sut.Remove(Token, item);
@@ -171,9 +171,9 @@ public class FileSystemItemRepositoryTests
         [Fact]
         public void ShouldDiscardOutdatedItemWhenMultipleItemsSharePath()
         {
-            var path = MockFactory.CreatePath();
-            var first = MockFactory.CreateItem(path);
-            var second = MockFactory.CreateItem(path);
+            var path = FileSystemMockFactory.CreatePath();
+            var first = FileSystemMockFactory.CreateItem(path);
+            var second = FileSystemMockFactory.CreateItem(path);
             var sut = CreateRepository();
 
             sut.Add(Token, first);

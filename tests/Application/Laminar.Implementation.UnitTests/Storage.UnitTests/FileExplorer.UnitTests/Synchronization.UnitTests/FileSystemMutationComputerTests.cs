@@ -15,7 +15,7 @@ public class FileSystemMutationComputerTests
         {
             var sut = CreateComputer();
 
-            sut.AddEvent(FileSystemEvent.Changed(MockFactory.CreatePath()));
+            sut.AddEvent(FileSystemEvent.Changed(FileSystemMockFactory.CreatePath()));
 
             var result = sut.ComputeMutationsAndClear().ToList();
 
@@ -25,7 +25,7 @@ public class FileSystemMutationComputerTests
         [Fact]
         public void ShouldStoreRelevantEvents()
         {
-            var evt = FileSystemEvent.Created(MockFactory.CreatePath());
+            var evt = FileSystemEvent.Created(FileSystemMockFactory.CreatePath());
             var sut = CreateComputer();
 
             sut.AddEvent(evt);
@@ -41,7 +41,7 @@ public class FileSystemMutationComputerTests
         [Fact]
         public void ShouldComputeCreationMutation()
         {
-            var evt = FileSystemEvent.Created(MockFactory.CreatePath());
+            var evt = FileSystemEvent.Created(FileSystemMockFactory.CreatePath());
             var sut = CreateComputer();
 
             sut.AddEvent(evt);
@@ -58,7 +58,7 @@ public class FileSystemMutationComputerTests
         [Fact]
         public void ShouldComputeDeletionMutation()
         {
-            var evt = FileSystemEvent.Deleted(MockFactory.CreatePath());
+            var evt = FileSystemEvent.Deleted(FileSystemMockFactory.CreatePath());
             var sut = CreateComputer();
 
             sut.AddEvent(evt);
@@ -75,7 +75,7 @@ public class FileSystemMutationComputerTests
         [Fact]
         public void ShouldComputeRenameMutation()
         {
-            var parentPath = MockFactory.CreatePath();
+            var parentPath = FileSystemMockFactory.CreatePath();
             var evt = FileSystemEvent.Renamed(parentPath.ChildPath("Old"), parentPath.ChildPath("New"));
             var sut = CreateComputer();
 
@@ -94,8 +94,8 @@ public class FileSystemMutationComputerTests
         public void ShouldComputeMoveFromDeletionAndCreationPair()
         {
             const string itemName = "Item Name";
-            var deletion = FileSystemEvent.Deleted(MockFactory.CreatePath().ChildPath(itemName));
-            var creation = FileSystemEvent.Created(MockFactory.CreatePath().ChildPath(itemName));
+            var deletion = FileSystemEvent.Deleted(FileSystemMockFactory.CreatePath().ChildPath(itemName));
+            var creation = FileSystemEvent.Created(FileSystemMockFactory.CreatePath().ChildPath(itemName));
 
             var creationBucket = Substitute.For<IFileSystemEventHashBucket>();
             var deletionBucket = Substitute.For<IFileSystemEventHashBucket>();
@@ -127,8 +127,8 @@ public class FileSystemMutationComputerTests
         public void ShouldComputeMoveFromCreationAndDeletionPair()
         {
             const string itemName = "Item Name";
-            var deletion = FileSystemEvent.Deleted(MockFactory.CreatePath().ChildPath(itemName));
-            var creation = FileSystemEvent.Created(MockFactory.CreatePath().ChildPath(itemName));
+            var deletion = FileSystemEvent.Deleted(FileSystemMockFactory.CreatePath().ChildPath(itemName));
+            var creation = FileSystemEvent.Created(FileSystemMockFactory.CreatePath().ChildPath(itemName));
 
             var creationBucket = Substitute.For<IFileSystemEventHashBucket>();
             var deletionBucket = Substitute.For<IFileSystemEventHashBucket>();
@@ -157,7 +157,7 @@ public class FileSystemMutationComputerTests
         [Fact]
         public void ShouldIgnoreMoveWhenHashBucketClashes()
         {
-            var deletion = FileSystemEvent.Deleted(MockFactory.CreatePath());
+            var deletion = FileSystemEvent.Deleted(FileSystemMockFactory.CreatePath());
 
             var creationBucket = Substitute.For<IFileSystemEventHashBucket>();
 
@@ -185,7 +185,7 @@ public class FileSystemMutationComputerTests
         {
             var sut = CreateComputer();
 
-            sut.AddEvent(FileSystemEvent.Created(MockFactory.CreatePath()));
+            sut.AddEvent(FileSystemEvent.Created(FileSystemMockFactory.CreatePath()));
 
             _ = sut.ComputeMutationsAndClear().ToList();
 

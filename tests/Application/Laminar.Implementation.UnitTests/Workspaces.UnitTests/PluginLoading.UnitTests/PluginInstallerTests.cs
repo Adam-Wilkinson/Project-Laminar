@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Laminar.Implementation.UnitTests.Workspaces.UnitTests.PluginLoading.UnitTests;
 
-public class PluginInstallerTests
+public static class PluginInstallerTests
 {
     private const string PluginId = "plugin.test";
     private const string PluginVersion = "1.0.0";

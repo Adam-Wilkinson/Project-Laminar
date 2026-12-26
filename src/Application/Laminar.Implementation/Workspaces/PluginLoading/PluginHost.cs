@@ -41,8 +41,7 @@ internal sealed class PluginHost(
         where TData : notnull
         where TInterface : class
     {
-        _disposables.Add(dataInterfaceFactory
-            .RegisterInterfaceFactory<TInterfaceDefinition, TData, TInterface>(factory));
+        _disposables.Add(dataInterfaceFactory.RegisterInterfaceFactory<TInterfaceDefinition, TData, TInterface>(factory));
         return true;
     }
 

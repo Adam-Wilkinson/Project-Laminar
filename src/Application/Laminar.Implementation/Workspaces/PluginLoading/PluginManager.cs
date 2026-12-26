@@ -60,11 +60,7 @@ internal sealed class PluginManager : IPluginManager
         var result = await _actionScope.ExecuteAction(new InstallPluginAction(pluginId));
         if (result.Succeeded)
         {
-            _persistentData.Clear();
-            foreach (var plugin in InstalledPlugins.GetVersionedPlugins())
-            {
-                _persistentData.AddNext().GetOrCreateCollection(plugin.CreatePluginData(_dataFactory));
-            }
+            SyncPluginsToPersistentData();
         }
         
         return result;
@@ -76,11 +72,7 @@ internal sealed class PluginManager : IPluginManager
         var result = await _actionScope.ExecuteAction(new UninstallPluginAction(pluginId));
         if (result.Succeeded)
         {
-            _persistentData.Clear();
-            foreach (var plugin in InstalledPlugins.GetVersionedPlugins())
-            {
-                _persistentData.AddNext().GetOrCreateCollection(plugin.CreatePluginData(_dataFactory));
-            }
+            SyncPluginsToPersistentData();
         }
 
         return result;
@@ -125,5 +117,14 @@ internal sealed class PluginManager : IPluginManager
         }
         
         _userInstalledPlugins.Add(newPlugin);
+    }
+    
+    private void SyncPluginsToPersistentData()
+    {
+        _persistentData.Clear();
+        foreach (var plugin in InstalledPlugins.GetVersionedPlugins())
+        {
+            _persistentData.AddNext().GetOrCreateCollection(plugin.CreatePluginData(_dataFactory));
+        }
     }
 }

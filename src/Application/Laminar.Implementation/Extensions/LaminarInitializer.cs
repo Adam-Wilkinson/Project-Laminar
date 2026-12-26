@@ -16,7 +16,7 @@ public static class LaminarInitializer
             AssemblyLoadContext? defaultPluginLoadContext)
         {
             LaminarFactory.ServiceProvider = serviceProvider;
-            serviceProvider.GetRequiredService<IPluginStartupService>().Initialize(frontendDependency, defaultPluginLoadContext);
+            serviceProvider.GetRequiredService<IPluginSourceStartupService>().Initialize(frontendDependency, defaultPluginLoadContext);
             serviceProvider.GetRequiredService<ISerializer>().EnsureAssemblyInit(typeof(T).Assembly);
             serviceProvider.GetRequiredService<ILogger<None>>().LogTrace("Laminar initialized with PluginFramework version {PluginFrameworkVersion}", PluginFrameworkInfo.Version);
             return serviceProvider;
@@ -26,7 +26,7 @@ public static class LaminarInitializer
             AssemblyLoadContext? defaultPluginLoadContext)
         {
             LaminarFactory.ServiceProvider = serviceProvider;
-            await serviceProvider.GetRequiredService<IPluginStartupService>().Initialize(frontendDependency, defaultPluginLoadContext);
+            await serviceProvider.GetRequiredService<IPluginSourceStartupService>().Initialize(frontendDependency, defaultPluginLoadContext);
             serviceProvider.GetRequiredService<ISerializer>().EnsureAssemblyInit(typeof(T).Assembly);
             serviceProvider.GetRequiredService<ILogger<None>>().LogTrace("Laminar initialized with PluginFramework version {PluginFrameworkVersion}", PluginFrameworkInfo.Version);
             return serviceProvider;

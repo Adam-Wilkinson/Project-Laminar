@@ -8,7 +8,7 @@ using Laminar.Implementation.Storage.FileExplorer.Graph;
 
 namespace Laminar.Implementation.UnitTests.Storage.UnitTests.FileExplorer.UnitTests;
 
-public static class MockFactory
+public static class FileSystemMockFactory
 {
     internal static IMutableFileSystemFolder CreateFolder(
         FileSystemPath? path = null,
@@ -68,23 +68,12 @@ public static class MockFactory
     {
         var dictionary = Substitute.For<IPersistentDictionary>();
 
-        var namePoint = CreateDataPoint(name);
-        var folderPoint = CreateDataPoint(isFolder);
+        var namePoint = ImplementationMockFactory.CreateDataPoint(name);
+        var folderPoint = ImplementationMockFactory.CreateDataPoint(isFolder);
 
         dictionary[IFileSystemItemFactory.PersistenceNameKey].Returns(namePoint);
         dictionary[IFileSystemItemFactory.PersistenceIsFolderKey].Returns(folderPoint);
 
         return dictionary;
-    }
-
-    internal static IPersistentDataPoint CreateDataPoint<T>(T value) where T : notnull
-    {
-        var point = Substitute.For<IPersistentDataPoint>();
-        var persistentValue = Substitute.For<IPersistentValue<T>>();
-
-        persistentValue.Value.Returns(value);
-        point.GetValue<T>().Returns(new MayError<IPersistentValue<T>>(persistentValue));
-
-        return point;
     }
 }

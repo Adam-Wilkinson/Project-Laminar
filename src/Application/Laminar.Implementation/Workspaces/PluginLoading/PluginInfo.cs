@@ -3,15 +3,16 @@ using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain.Observables.Collections;
 using Laminar.Domain.Observables.Value;
 using Laminar.Domain.ValueObjects;
+using Laminar.Implementation.Extensions;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-internal class PluginInfo(string id) : IPluginInfo
+internal sealed class PluginInfo(string id) : IPluginInfo
 {
     private static readonly Comparer<SemanticVersion> ReverseDirectionComparer =
         Comparer<SemanticVersion>.Create((x, y) => y.CompareTo(x)); 
     
-    private readonly SortedList<SemanticVersion, IList<IPluginSource>> _versions = new(ReverseDirectionComparer);
+    private readonly SortedList<SemanticVersion, IList<IPluginSource>> _sortedVersions = new(ReverseDirectionComparer);
     private readonly ObservableList<SemanticVersion> _allVersions = [];
     private readonly ObservableValue<SemanticVersion?> _latestVersion = new(null);
     
@@ -22,24 +23,24 @@ internal class PluginInfo(string id) : IPluginInfo
     public IReadOnlyObservableValue<SemanticVersion?> LatestVersion => _latestVersion;
 
     public bool HasVersion(SemanticVersion version, [NotNullWhen(true)] out IList<IPluginSource>? sources) 
-        => _versions.TryGetValue(version, out sources);
+        => _sortedVersions.TryGetValue(version, out sources);
 
     public void AddVersion(SemanticVersion version, IPluginSource source)
     {
-        if (_versions.TryGetValue(version, out var sources))
+        if (_sortedVersions.TryGetValue(version, out var sources))
         {
-            sources.Add(source);
+            sources.AddWithoutDuplicating(source);
             return;
         }
 
-        _versions.Add(version, [source]);
-        _allVersions.Insert(_versions.IndexOfKey(version), version);
-        _latestVersion.Value = _versions.GetKeyAtIndex(0);
+        _sortedVersions.Add(version, [source]);
+        _allVersions.Insert(_sortedVersions.IndexOfKey(version), version);
+        UpdateLatestVersion();
     }
 
     public void RemoveVersion(SemanticVersion version, IPluginSource sourceSource)
     {
-        if (!_versions.TryGetValue(version, out var sources))
+        if (!_sortedVersions.TryGetValue(version, out var sources))
         {
             return;
         }
@@ -47,9 +48,14 @@ internal class PluginInfo(string id) : IPluginInfo
         sources.Remove(sourceSource);
         if (sources.Count != 0) return;
         
-        var versionIndex = _versions.IndexOfKey(version);
-        _versions.Remove(version);
+        var versionIndex = _sortedVersions.IndexOfKey(version);
+        _sortedVersions.Remove(version);
         _allVersions.RemoveAt(versionIndex);
-        _latestVersion.Value = _versions.GetKeyAtIndex(0);
+        UpdateLatestVersion();
+    }
+
+    private void UpdateLatestVersion()
+    {
+        _latestVersion.Value = _sortedVersions.Count > 0 ? _sortedVersions.GetKeyAtIndex(0) : null;
     }
 }

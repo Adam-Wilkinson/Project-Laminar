@@ -7,12 +7,12 @@ using Laminar.PluginFramework.Registration;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-public class PluginStartupService(
+internal sealed class PluginSourceStartupService(
     IFileSystem fileSystem,
     ISharedPluginContext sharedPluginContext,
     IPersistentDataManager dataManager,
     IPluginLibrary pluginLibrary,
-    IPluginSourceFactory pluginSourceFactory) : IPluginStartupService
+    IPluginSourceFactory pluginSourceFactory) : IPluginSourceStartupService
 {
     private static readonly DataStoreKey InbuildRepositoriesDataStore
         = new("repositories", PersistentDataType.Json, Environment.CurrentDirectory);

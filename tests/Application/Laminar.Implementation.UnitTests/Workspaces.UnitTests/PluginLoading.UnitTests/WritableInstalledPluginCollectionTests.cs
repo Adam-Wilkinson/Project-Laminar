@@ -6,10 +6,8 @@ using Laminar.Implementation.Workspaces.PluginLoading;
 
 namespace Laminar.Implementation.UnitTests.Workspaces.UnitTests.PluginLoading.UnitTests;
 
-
-public class WritableInstalledPluginCollectionTests
+public static class WritableInstalledPluginCollectionTests
 {
-    
     public class GetPluginVersionObservable
     {
         private const string PluginId = "plugin.test";

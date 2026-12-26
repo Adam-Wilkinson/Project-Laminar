@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-public class SharedPluginContext(IFileSystem fileSystem, ILogger<SharedPluginContext> logger) : ISharedPluginContext
+internal sealed class SharedPluginContext(IFileSystem fileSystem, ILogger<SharedPluginContext> logger) : ISharedPluginContext
 {
     private bool _configured;
     private AssemblyLoadContext? _assemblyLoadContext;

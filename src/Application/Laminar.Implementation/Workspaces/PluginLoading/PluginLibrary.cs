@@ -1,138 +1,243 @@
 using Laminar.Contracts.Base;
 using Laminar.Contracts.Workspaces.PluginLoading;
+using Laminar.Domain.Extensions;
 using Laminar.Domain.Observables.Collections;
 using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Implementation.Workspaces.PluginLoading;
 
-public class PluginLibrary(IExceptionHandler exceptionHandler) : IPluginLibrary
+internal sealed class PluginLibrary(IExceptionHandler exceptionHandler) : IPluginLibrary
 {
-    private readonly List<IPluginSource> _pluginRepositories = [];
+    private readonly ObservableList<SourceEntry> _pluginSources = [];
     private readonly Dictionary<string, PluginInfo> _pluginInfos = [];
-    private readonly Dictionary<VersionedPluginId, TaskCompletionSource<IPluginSource?>> _pendingRequests = [];
     private readonly ObservableList<IPluginInfo> _loadedPlugins = [];
-    private readonly ObservableList<IPluginSource> _loadingRepositories = [];
-    private readonly Lock _loadingRepositoriesLock = new();
-    private readonly Lock _pluginInfosLock = new();
+    private readonly ObservableList<SourceEntry> _loadingSources = [];
+    private readonly SourceChangeSignal _sourcesChange = new();
+    private readonly Lock _lock = new();
     
-    private TaskCompletionSource? _loadedCompletionSource;
-    
-    public IReadOnlyList<IPluginSource> Sources => _pluginRepositories;
+    public IReadOnlyObservableList<IPluginSource> Sources => field ??= _pluginSources.ObservableMap(x => x.Source);
 
-    public IReadOnlyObservableList<IPluginSource> CurrentlyLoadingSources => _loadingRepositories;
+    public IReadOnlyObservableList<IPluginSource> CurrentlyLoadingSources => field ??= _loadingSources.ObservableMap(x => x.Source);
     
     public IReadOnlyObservableList<IPluginInfo> LoadedPlugins => _loadedPlugins;
     
     public async Task AddSource(IPluginSource source)
     {
-        _pluginRepositories.Add(source);
-        lock (_loadingRepositoriesLock)
+        SourceEntry? newEntry;
+        lock (_lock)
         {
-            if (_loadingRepositories.Count == 0)
-            {
-                _loadedCompletionSource = new TaskCompletionSource();
-            }
-            _loadingRepositories.Add(source);   
+            if (_pluginSources.Any(entry => ReferenceEquals(entry.Source, source)))
+                return;
+
+            newEntry = new SourceEntry(source);
+            _pluginSources.Add(newEntry);
+            _loadingSources.Add(newEntry);
+            _sourcesChange.Notify(_pluginSources.IndexOf(newEntry));
         }
 
         try
         {
-            await foreach (var pluginInfo in source.Reload())
+            await foreach (var pluginId in newEntry.Source.Reload(newEntry.LoadingCancellationToken))
             {
-                RegisterPluginVersionSource(pluginInfo, source);
+                lock (_lock)
+                {
+                    if (newEntry.HasBeenRemoved)
+                        break;
+
+                    if (!newEntry.LoadedPlugins.Add(pluginId))
+                        continue;
+                    
+                    if (!_pluginInfos.TryGetValue(pluginId.Name, out var pluginInfo))
+                    {
+                        pluginInfo = new PluginInfo(pluginId.Name);
+                        _loadedPlugins.Add(pluginInfo);
+                        _pluginInfos.Add(pluginId.Name, pluginInfo);
+                    }
+
+                    pluginInfo.AddVersion(pluginId.Version, source);
+                }
             }
+        }
+        catch (OperationCanceledException) when (newEntry.LoadingCancellationToken.IsCancellationRequested)
+        {
+            // Expected cancellation because the source was removed.
         }
         catch (Exception ex)
         {
+            RemoveSource(newEntry);
             await exceptionHandler.OnExceptionAsync(ex);
         }
         finally
         {
-            lock (_loadingRepositoriesLock)
+            lock (_lock)
             {
-                OnRepositoryLoadFinished(source);
+                _loadingSources.Remove(newEntry);
+                newEntry.OnLoadingFinished();
             } 
         }
     }
 
-    public Task<IPluginSource?> GetPluginSourceOrNull(VersionedPluginId pluginId)
+    public void RemoveSource(IPluginSource pluginSource)
     {
-        if (_pluginInfos.TryGetValue(pluginId.Name, out var pluginInfo) 
-            && pluginInfo.HasVersion(pluginId.Version, out var sources)
-            && sources.Count > 0)
+        SourceEntry? entry;
+        lock (_lock)
         {
-            return Task.FromResult<IPluginSource?>(sources[0]);
+            entry = _pluginSources.FirstOrDefault(x => ReferenceEquals(pluginSource, x.Source));
         }
 
-        if (EnsurePluginsLoaded().IsCompleted)
-        {
-            return Task.FromResult<IPluginSource?>(null);
-        }
-        
-        if (_pendingRequests.TryGetValue(pluginId, out var pendingRequest))
-        {
-            return pendingRequest.Task;
-        }
-        
-        pendingRequest = new TaskCompletionSource<IPluginSource?>();
-        _pendingRequests.Add(pluginId, pendingRequest);
-        return pendingRequest.Task;
-    }
-
-    private void RegisterPluginVersionSource(VersionedPluginId pluginId, IPluginSource source)
-    {
-        lock (_pluginInfosLock)
-        {
-            if (!_pluginInfos.TryGetValue(pluginId.Name, out var pluginInfo))
-            {
-                pluginInfo = new PluginInfo(pluginId.Name);
-                _loadedPlugins.Add(pluginInfo);
-                _pluginInfos.Add(pluginId.Name, pluginInfo);
-            }
-
-            pluginInfo.AddVersion(pluginId.Version, source);
-            if (_pendingRequests.TryGetValue(pluginId, out var pendingRequest))
-            {
-                pendingRequest.SetResult(source);
-            }
-        }
-    }
-
-    public void ForgetSource(IPluginSource source)
-    {
-        foreach (var (id, version) in source.Plugins)
-        {
-            if (!_pluginInfos.TryGetValue(id, out var masterInfo))
-            {
-                continue;
-            }
-
-            masterInfo.RemoveVersion(version, source);
-            if (masterInfo.AllVersions.Count == 0)
-            {
-                _pluginInfos.Remove(id);
-            }
-        }
-        
-        _pluginRepositories.Remove(source);
+        if (entry is null) return;
+        RemoveSource(entry);
     }
     
-    public Task EnsurePluginsLoaded() => _loadedCompletionSource?.Task ?? Task.CompletedTask;
-    
-    private void OnRepositoryLoadFinished(IPluginSource newRepo)
+    private void RemoveSource(SourceEntry removedEntry)
     {
-        _loadingRepositories.Remove(newRepo);
-        if (_loadingRepositories.Count != 0) return;
-        
-        // All repositories have finished loading. Cleanup
-        _loadedCompletionSource?.SetResult();
-        _loadedCompletionSource = null;
-
-        foreach (var incompleteRequest in _pendingRequests.Values)
+        lock (_lock)
         {
-            incompleteRequest.SetResult(null);
+            var index = _pluginSources.IndexOf(removedEntry);
+            if (index < 0) return;
+            
+            removedEntry.HasBeenRemoved = true;
+            
+            foreach (var (id, version) in removedEntry.LoadedPlugins)
+            {
+                if (!_pluginInfos.TryGetValue(id, out var masterInfo))
+                {
+                    continue;
+                }
+
+                masterInfo.RemoveVersion(version, removedEntry.Source);
+                if (masterInfo.AllVersions.Count == 0)
+                {
+                    _pluginInfos.Remove(id);
+                    _loadedPlugins.Remove(masterInfo);
+                }
+            }
+            
+            removedEntry.LoadedPlugins.Clear();
+            _pluginSources.Remove(removedEntry);
+            _sourcesChange.Notify(index);
+        }
+ 
+        removedEntry.CancelLoading();
+    }
+
+    public bool ChangeSourcePriority(IPluginSource source, int newPriority)
+    {
+        lock (_lock)
+        {
+            var index = _pluginSources.FindIndex(x => ReferenceEquals(x.Source, source));
+            if (index == -1) return false;
+            if (newPriority < 0 || newPriority >= _pluginSources.Count) return false;
+            if (newPriority == index) return true;
+            
+            var lowestAffectedPriority = Math.Min(index, newPriority);
+            _pluginSources.Move(index, newPriority);
+            _sourcesChange.Notify(lowestAffectedPriority);   
+            return true;
+        }
+    }
+
+    public async Task<IPluginSource?> GetPluginSourceOrNull(VersionedPluginId pluginId, CancellationToken ct = default)
+    {
+        var i = 0;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            SourceEntry entry;
+            Task<int> sourcesChangedTask;
+            lock (_lock)
+            {
+                if (i >= _pluginSources.Count)
+                    return null;
+
+                entry = _pluginSources[i];
+                sourcesChangedTask = _sourcesChange.Completion;
+            }
+
+            var pluginLoadTask = entry.LoadingTask;
+
+            await Task.WhenAny(sourcesChangedTask, pluginLoadTask).WaitAsync(ct);
+
+            var sourceHasPlugin = pluginLoadTask.IsCompletedSuccessfully && entry.Source.HasPlugin(pluginId);
+            lock (_lock)
+            {
+                if (!entry.HasBeenRemoved && sourceHasPlugin)
+                    return entry.Source;
+
+                if (pluginLoadTask.IsCompleted)
+                    i++;
+
+                if (sourcesChangedTask.IsCompleted && sourcesChangedTask.Result <= i) 
+                    i = sourcesChangedTask.Result;
+            }
+        }
+    }
+    
+    private sealed class SourceChangeSignal
+    {
+        private TaskCompletionSource<int> _completionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        
+        public Task<int> Completion => _completionSource.Task;
+
+        public void Notify(int lowestAffectedIndex)
+        {
+            var previous = _completionSource;
+            _completionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            previous.TrySetResult(lowestAffectedIndex);
+        }
+    }
+    
+    private sealed class SourceEntry(IPluginSource source)
+    {
+        private readonly TaskCompletionSource _loadingCompletionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly CancellationTokenSource _cancellationTokenSource = new();
+        private readonly Lock _lifecycleLock = new();
+        
+        private bool _loadingFinished;
+        
+        public IPluginSource Source { get; } = source;
+
+        public Task LoadingTask => _loadingCompletionSource.Task;
+
+        public CancellationToken LoadingCancellationToken
+        {
+            get
+            {
+                CancellationToken ct;
+                lock (_lifecycleLock)
+                {
+                    ct = _cancellationTokenSource.Token;
+                }
+
+                return ct;
+            }
+        }
+
+        public bool HasBeenRemoved { get; set; }
+
+        public HashSet<VersionedPluginId> LoadedPlugins { get; } = [];
+
+        public void OnLoadingFinished()
+        {
+            lock (_lifecycleLock)
+            {
+                if (_loadingFinished)
+                    return;
+
+                _loadingFinished = true;
+                _loadingCompletionSource.TrySetResult();
+                _cancellationTokenSource.Dispose();
+            }
         }
         
-        _pendingRequests.Clear();
+        public void CancelLoading()
+        {
+            lock (_lifecycleLock)
+            {
+                if (!_loadingFinished)
+                    _cancellationTokenSource.Cancel();
+            }
+        }
     }
 }

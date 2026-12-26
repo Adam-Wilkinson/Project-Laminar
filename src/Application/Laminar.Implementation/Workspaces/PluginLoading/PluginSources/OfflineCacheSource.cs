@@ -6,7 +6,7 @@ using Laminar.Domain.ValueObjects;
 using Laminar.PluginFramework.Json;
 using Microsoft.Extensions.Logging;
 
-namespace Laminar.Implementation.Workspaces.PluginLoading.Repositories;
+namespace Laminar.Implementation.Workspaces.PluginLoading.PluginSources;
 
 internal sealed class OfflineCacheSource(
     IFileSystem fileSystem,
@@ -21,6 +21,7 @@ internal sealed class OfflineCacheSource(
     public async IAsyncEnumerable<VersionedPluginId> Reload([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         _plugins.Clear();
+        cancellationToken.ThrowIfCancellationRequested();
         
         if (!fileSystem.Exists(sharedContext.OfflineCacheLocation))
         {
@@ -77,6 +78,8 @@ internal sealed class OfflineCacheSource(
 
     public async Task<ManifestData> GetManifest(VersionedPluginId plugin, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        
         var manifestPath = sharedContext.OfflineCacheLocation
             .ChildPath(plugin.Name)
             .ChildPath(plugin.Version.ToString())

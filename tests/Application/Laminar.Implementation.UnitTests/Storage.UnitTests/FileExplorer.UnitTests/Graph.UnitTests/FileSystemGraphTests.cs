@@ -13,8 +13,8 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldReorderChildWhenMovingWithinSameParent()
         {
-            var item = MockFactory.CreateItem();
-            var parent = MockFactory.CreateFolder(contents: [item]);
+            var item = FileSystemMockFactory.CreateItem();
+            var parent = FileSystemMockFactory.CreateFolder(contents: [item]);
             item.ParentFolder.Returns(parent);
 
             var sut = CreateGraph();
@@ -32,9 +32,9 @@ public class FileSystemGraphTests
         public void ShouldRemoveItemFromRepository()
         {
             var repository = CreateRepository();
-            var oldParent = MockFactory.CreateFolder();
-            var newParent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: oldParent);
+            var oldParent = FileSystemMockFactory.CreateFolder();
+            var newParent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: oldParent);
 
             var sut = CreateGraph(repository: repository);
 
@@ -49,9 +49,9 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldRemoveItemFromOldParent()
         {
-            var oldParent = MockFactory.CreateFolder();
-            var newParent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: oldParent);
+            var oldParent = FileSystemMockFactory.CreateFolder();
+            var newParent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: oldParent);
 
             var sut = CreateGraph();
 
@@ -66,9 +66,9 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldInsertItemIntoNewParent()
         {
-            var oldParent = MockFactory.CreateFolder();
-            var newParent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: oldParent);
+            var oldParent = FileSystemMockFactory.CreateFolder();
+            var newParent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: oldParent);
 
             var sut = CreateGraph();
 
@@ -80,9 +80,9 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldUpdateParent()
         {
-            var oldParent = MockFactory.CreateFolder();
-            var newParent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: oldParent);
+            var oldParent = FileSystemMockFactory.CreateFolder();
+            var newParent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: oldParent);
 
             var sut = CreateGraph();
 
@@ -95,9 +95,9 @@ public class FileSystemGraphTests
         public void ShouldAddItemToRepository()
         {
             var repository = CreateRepository();
-            var oldParent = MockFactory.CreateFolder();
-            var newParent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: oldParent);
+            var oldParent = FileSystemMockFactory.CreateFolder();
+            var newParent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: oldParent);
 
             var sut = CreateGraph(repository: repository);
 
@@ -109,8 +109,8 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldNotUpdateParentWhenMovingWithinSameParent()
         {
-            var item = MockFactory.CreateItem();
-            var parent = MockFactory.CreateFolder(contents: [item]);
+            var item = FileSystemMockFactory.CreateItem();
+            var parent = FileSystemMockFactory.CreateFolder(contents: [item]);
             item.ParentFolder.Returns(parent);
 
             var repository = CreateRepository();
@@ -147,7 +147,7 @@ public class FileSystemGraphTests
         public void ShouldRemoveItemFromRepository()
         {
             var repository = CreateRepository();
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
 
             var sut = CreateGraph(repository: repository);
 
@@ -159,7 +159,7 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldRenameItem()
         {
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
 
             var sut = CreateGraph();
 
@@ -172,7 +172,7 @@ public class FileSystemGraphTests
         public void ShouldAddItemBackToRepository()
         {
             var repository = CreateRepository();
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
 
             var sut = CreateGraph(repository: repository);
 
@@ -188,8 +188,8 @@ public class FileSystemGraphTests
         public void ShouldRemoveItemFromRepository()
         {
             var repository = CreateRepository();
-            var parent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: parent);
+            var parent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: parent);
 
             var sut = CreateGraph(repository: repository);
 
@@ -201,8 +201,8 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldRemoveItemFromParent()
         {
-            var parent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: parent);
+            var parent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: parent);
 
             var sut = CreateGraph();
 
@@ -214,8 +214,8 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldNotifyItemItWasDeleted()
         {
-            var parent = MockFactory.CreateFolder();
-            var item = MockFactory.CreateItem(parent: parent);
+            var parent = FileSystemMockFactory.CreateFolder();
+            var item = FileSystemMockFactory.CreateItem(parent: parent);
 
             var sut = CreateGraph();
 
@@ -231,8 +231,8 @@ public class FileSystemGraphTests
         public void ShouldCreateFolderUsingFactory()
         {
             const string folderName = "New Folder";
-            var parent = MockFactory.CreateFolder();
-            var createdFolder = MockFactory.CreateFolder(parent.Path.ChildPath(folderName));
+            var parent = FileSystemMockFactory.CreateFolder();
+            var createdFolder = FileSystemMockFactory.CreateFolder(parent.Path.ChildPath(folderName));
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFolder(parent, folderName).Returns(createdFolder);
@@ -248,8 +248,8 @@ public class FileSystemGraphTests
         public void ShouldInsertFolderIntoParent()
         {
             const string folderName = "New Folder";
-            var parent = MockFactory.CreateFolder();
-            var createdFolder = MockFactory.CreateFolder(MockFactory.CreatePath(folderName));
+            var parent = FileSystemMockFactory.CreateFolder();
+            var createdFolder = FileSystemMockFactory.CreateFolder(FileSystemMockFactory.CreatePath(folderName));
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFolder(parent, folderName).Returns(createdFolder);
@@ -266,8 +266,8 @@ public class FileSystemGraphTests
         {
             const string folderName = "New Folder";
             var repository = CreateRepository();
-            var parent = MockFactory.CreateFolder();
-            var createdFolder = MockFactory.CreateFolder();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var createdFolder = FileSystemMockFactory.CreateFolder();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFolder(parent, folderName).Returns(createdFolder);
@@ -283,8 +283,8 @@ public class FileSystemGraphTests
         public void ShouldReturnCreatedFolder()
         {
             const string folderName = "New Folder";
-            var parent = MockFactory.CreateFolder();
-            var createdFolder = MockFactory.CreateFolder();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var createdFolder = FileSystemMockFactory.CreateFolder();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFolder(parent, folderName).Returns(createdFolder);
@@ -304,8 +304,8 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldCreateFileUsingFactory()
         {
-            var parent = MockFactory.CreateFolder();
-            var (file, mutable) = MockFactory.CreateFile();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var (file, mutable) = FileSystemMockFactory.CreateFile();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFile(parent, FileName).Returns(file);
@@ -320,8 +320,8 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldInsertFileIntoParent()
         {
-            var parent = MockFactory.CreateFolder();
-            var (file, mutable) = MockFactory.CreateFile();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var (file, mutable) = FileSystemMockFactory.CreateFile();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFile(parent, FileName).Returns(file);
@@ -337,8 +337,8 @@ public class FileSystemGraphTests
         public void ShouldAddFileToRepository()
         {
             var repository = CreateRepository();
-            var parent = MockFactory.CreateFolder();
-            var (file, mutable) = MockFactory.CreateFile();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var (file, mutable) = FileSystemMockFactory.CreateFile();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFile(parent, FileName).Returns(file);
@@ -353,8 +353,8 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldReturnCreatedFile()
         {
-            var parent = MockFactory.CreateFolder();
-            var (file, mutable) = MockFactory.CreateFile();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var (file, mutable) = FileSystemMockFactory.CreateFile();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFile(parent, FileName).Returns(file);
@@ -372,9 +372,9 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldCreateItemUsingFactory()
         {
-            var parent = MockFactory.CreateFolder();
-            var persistentDictionary = MockFactory.CreateItemData();
-            var createdItem = MockFactory.CreateItem();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var persistentDictionary = FileSystemMockFactory.CreateItemData();
+            var createdItem = FileSystemMockFactory.CreateItem();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFromPersistentData(parent, persistentDictionary).Returns(createdItem);
@@ -389,11 +389,11 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldAppendItemToParentContents()
         {
-            var existingItem = MockFactory.CreateItem();
+            var existingItem = FileSystemMockFactory.CreateItem();
             var contents = new List<IFileSystemItem> { existingItem };
-            var parent = MockFactory.CreateFolder(contents: contents);
-            var persistentDictionary = MockFactory.CreateItemData();
-            var createdItem = MockFactory.CreateItem();
+            var parent = FileSystemMockFactory.CreateFolder(contents: contents);
+            var persistentDictionary = FileSystemMockFactory.CreateItemData();
+            var createdItem = FileSystemMockFactory.CreateItem();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFromPersistentData(parent, persistentDictionary).Returns(createdItem);
@@ -409,9 +409,9 @@ public class FileSystemGraphTests
         public void ShouldAddItemToRepository()
         {
             var repository = CreateRepository();
-            var parent = MockFactory.CreateFolder();
-            var persistentDictionary = MockFactory.CreateItemData();
-            var createdItem = MockFactory.CreateItem();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var persistentDictionary = FileSystemMockFactory.CreateItemData();
+            var createdItem = FileSystemMockFactory.CreateItem();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFromPersistentData(parent, persistentDictionary).Returns(createdItem);
@@ -426,9 +426,9 @@ public class FileSystemGraphTests
         [Fact]
         public void ShouldReturnCreatedItem()
         {
-            var parent = MockFactory.CreateFolder();
-            var persistentDictionary = MockFactory.CreateItemData();
-            var createdItem = MockFactory.CreateItem();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var persistentDictionary = FileSystemMockFactory.CreateItemData();
+            var createdItem = FileSystemMockFactory.CreateItem();
             var itemFactory = CreateFactory();
 
             itemFactory.CreateFromPersistentData(parent, persistentDictionary).Returns(createdItem);
@@ -444,11 +444,11 @@ public class FileSystemGraphTests
         public void ShouldThrowWhenItemAlreadyExists()
         {
             var repository = CreateRepository();
-            var parent = MockFactory.CreateFolder();
-            var persistentDictionary = MockFactory.CreateItemData();
-            var existingItem = MockFactory.CreateItem();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var persistentDictionary = FileSystemMockFactory.CreateItemData();
+            var existingItem = FileSystemMockFactory.CreateItem();
             var childName = "Existing.txt";
-            var childNameData = MockFactory.CreateDataPoint(childName);
+            var childNameData = ImplementationMockFactory.CreateDataPoint(childName);
 
             persistentDictionary[IFileSystemItemFactory.PersistenceNameKey].Returns(childNameData);
 
@@ -471,8 +471,8 @@ public class FileSystemGraphTests
         [Fact]
         public async Task ShouldReturnLoadedItem()
         {
-            var path = MockFactory.CreatePath();
-            var item = MockFactory.CreateItem(path);
+            var path = FileSystemMockFactory.CreatePath();
+            var item = FileSystemMockFactory.CreateItem(path);
             var repository = CreateRepository();
             repository.TryGetItem(path, out Arg.Any<IFileSystemItem?>()).Returns(x =>
             {
@@ -490,7 +490,7 @@ public class FileSystemGraphTests
         [Fact]
         public async Task ShouldReturnNullWhenNothingIsLoaded()
         {
-            var path = MockFactory.CreatePath();
+            var path = FileSystemMockFactory.CreatePath();
             var repository = CreateRepository();
 
             repository.TryGetItem(Arg.Any<FileSystemPath>(), out Arg.Any<IFileSystemItem?>()).Returns(false);
@@ -505,10 +505,10 @@ public class FileSystemGraphTests
         [Fact]
         public async Task ShouldLoadIntermediateFolders()
         {
-            var rootPath = MockFactory.CreatePath();
+            var rootPath = FileSystemMockFactory.CreatePath();
             var childPath = rootPath.ChildPath("Child");
-            var child = MockFactory.CreateItem(childPath);
-            var folder = MockFactory.CreateFolder(rootPath);
+            var child = FileSystemMockFactory.CreateItem(childPath);
+            var folder = FileSystemMockFactory.CreateFolder(rootPath);
             
             var repository = CreateRepository();
             
@@ -539,9 +539,9 @@ public class FileSystemGraphTests
         [Fact]
         public async Task ShouldReturnNullWhenCancelled()
         {
-            var rootPath = MockFactory.CreatePath();
+            var rootPath = FileSystemMockFactory.CreatePath();
             var childPath = rootPath.ChildPath("Child");
-            var folder = MockFactory.CreateFolder(rootPath);
+            var folder = FileSystemMockFactory.CreateFolder(rootPath);
             var repository = CreateRepository();
 
             repository.TryGetItem(rootPath, out Arg.Any<IFileSystemItem?>()).Returns(x =>
@@ -562,9 +562,9 @@ public class FileSystemGraphTests
         [Fact]
         public async Task ShouldThrowWhenLoadedItemIsNotFolder()
         {
-            var rootPath = MockFactory.CreatePath();
+            var rootPath = FileSystemMockFactory.CreatePath();
             var childPath = rootPath.ChildPath("Child");
-            var (file, _) = MockFactory.CreateFile(rootPath);
+            var (file, _) = FileSystemMockFactory.CreateFile(rootPath);
 
             var repository = CreateRepository();
 
@@ -584,9 +584,9 @@ public class FileSystemGraphTests
         [Fact]
         public async Task ShouldThrowWhenFolderLoadDoesNotPopulateRepository()
         {
-            var rootPath = MockFactory.CreatePath();
+            var rootPath = FileSystemMockFactory.CreatePath();
             var childPath = rootPath.ChildPath("Child");
-            var folder = MockFactory.CreateFolder(rootPath);
+            var folder = FileSystemMockFactory.CreateFolder(rootPath);
 
             var repository = CreateRepository();
 

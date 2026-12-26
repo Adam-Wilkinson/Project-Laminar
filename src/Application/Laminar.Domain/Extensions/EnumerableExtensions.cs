@@ -36,6 +36,11 @@ public static class EnumerableExtensions
             enumerator.Dispose();
         }
 
+        /// <summary>
+        /// Finds the index of the first element in the enumerable that satisfies a given condition 
+        /// </summary>
+        /// <param name="predicate">The predicate to check elements against</param>
+        /// <returns>The index of the first element in the enumerable that satisfies predicate, -1 if none are found</returns>
         public int FindIndex(Predicate<T> predicate)
         {
             if (enumerable is List<T> list) return list.FindIndex(predicate);

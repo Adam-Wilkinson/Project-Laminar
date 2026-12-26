@@ -23,8 +23,8 @@ public class FileSystemItemFactoryTests
         [Fact]
         public void ShouldCreateFile()
         {
-            var parent = MockFactory.CreateFolder();
-            var data = MockFactory.CreateItemData();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var data = FileSystemMockFactory.CreateItemData();
             var dataFactory = CreateDataFactory(data);
             var sut = CreateFactory(dataFactory: dataFactory);
 
@@ -36,10 +36,10 @@ public class FileSystemItemFactoryTests
         [Fact]
         public void ShouldInitializePersistentData()
         {
-            var parent = MockFactory.CreateFolder();
-            var data = MockFactory.CreateItemData();
-            var name = MockFactory.CreateDataPoint<string>(FileName);
-            var isFolder = MockFactory.CreateDataPoint<bool>(false);
+            var parent = FileSystemMockFactory.CreateFolder();
+            var data = FileSystemMockFactory.CreateItemData();
+            var name = ImplementationMockFactory.CreateDataPoint<string>(FileName);
+            var isFolder = ImplementationMockFactory.CreateDataPoint<bool>(false);
             data[IFileSystemItemFactory.PersistenceNameKey].Returns(name);
             data[IFileSystemItemFactory.PersistenceIsFolderKey].Returns(isFolder);
 
@@ -59,8 +59,8 @@ public class FileSystemItemFactoryTests
         [Fact]
         public void ShouldCreateFolder()
         {
-            var parent = MockFactory.CreateFolder();
-            var data = MockFactory.CreateItemData();
+            var parent = FileSystemMockFactory.CreateFolder();
+            var data = FileSystemMockFactory.CreateItemData();
             var sut = CreateFactory(dataFactory: CreateDataFactory(data));
 
             var result = sut.CreateFolder(parent, FolderName);
@@ -71,10 +71,10 @@ public class FileSystemItemFactoryTests
         [Fact]
         public void ShouldInitializePersistentData()
         {
-            var parent = MockFactory.CreateFolder();
-            var data = MockFactory.CreateItemData();
-            var name = MockFactory.CreateDataPoint<string>(FolderName);
-            var isFolder = MockFactory.CreateDataPoint<bool>(true);
+            var parent = FileSystemMockFactory.CreateFolder();
+            var data = FileSystemMockFactory.CreateItemData();
+            var name = ImplementationMockFactory.CreateDataPoint<string>(FolderName);
+            var isFolder = ImplementationMockFactory.CreateDataPoint<bool>(true);
             data[IFileSystemItemFactory.PersistenceNameKey].Returns(name);
             data[IFileSystemItemFactory.PersistenceIsFolderKey].Returns(isFolder);
 
@@ -94,10 +94,10 @@ public class FileSystemItemFactoryTests
         [Fact]
         public void ShouldInitializePersistentData()
         {
-            var path = MockFactory.CreatePath(name: RootName);
-            var data = MockFactory.CreateItemData();
-            var name = MockFactory.CreateDataPoint<string>(RootName);
-            var isFolder = MockFactory.CreateDataPoint<bool>(true);
+            var path = FileSystemMockFactory.CreatePath(name: RootName);
+            var data = FileSystemMockFactory.CreateItemData();
+            var name = ImplementationMockFactory.CreateDataPoint<string>(RootName);
+            var isFolder = ImplementationMockFactory.CreateDataPoint<bool>(true);
             data[IFileSystemItemFactory.PersistenceNameKey].Returns(name);
             data[IFileSystemItemFactory.PersistenceIsFolderKey].Returns(isFolder);
 
@@ -115,8 +115,8 @@ public class FileSystemItemFactoryTests
         [Fact]
         public void ShouldCreateFolderWhenPersistentDataRepresentsFolder()
         {
-            var parent = MockFactory.CreateFolder();
-            var persistentData = MockFactory.CreateItemData("Folder Name", true);
+            var parent = FileSystemMockFactory.CreateFolder();
+            var persistentData = FileSystemMockFactory.CreateItemData("Folder Name", true);
 
             var sut = CreateFactory();
 
@@ -128,8 +128,8 @@ public class FileSystemItemFactoryTests
         [Fact]
         public void ShouldCreateFileWhenPersistentDataRepresentsFile()
         {
-            var parent = MockFactory.CreateFolder();
-            var persistentData = MockFactory.CreateItemData("File Name", false);
+            var parent = FileSystemMockFactory.CreateFolder();
+            var persistentData = FileSystemMockFactory.CreateItemData("File Name", false);
 
             var sut = CreateFactory();
 
@@ -143,7 +143,7 @@ public class FileSystemItemFactoryTests
     {
         return new FileSystemItemFactory(
             CreateServiceProvider(),
-            dataFactory ?? CreateDataFactory(MockFactory.CreateItemData()));
+            dataFactory ?? CreateDataFactory(FileSystemMockFactory.CreateItemData()));
     }
 
     private static IServiceProvider CreateServiceProvider()
