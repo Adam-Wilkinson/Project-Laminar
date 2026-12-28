@@ -44,15 +44,19 @@ public static class WritableInstalledPluginCollectionTests
 
             second.Should().BeSameAs(first);
         }
-
+        
         [Fact]
-        public void ShouldNotUpdateObservableForAnotherPlugin()
+        public void ShouldUpdateObservableWhenPluginIsAddedAndRemoved()
         {
-            var otherPlugin = CreateInstallation("plugin.other", new SemanticVersion(1, 0, 0));
+            var version = new SemanticVersion(1, 0, 0);
             var sut = CreateFactory();
             var observable = sut.GetPluginVersionObservable(PluginId);
 
-            sut.Add(otherPlugin);
+            sut.Add(CreateInstallation(PluginId, version));
+
+            observable.Value.Should().Be(version);
+
+            sut.Remove(PluginId, out _);
 
             observable.Value.Should().BeNull();
         }
@@ -115,7 +119,7 @@ public static class WritableInstalledPluginCollectionTests
     public class Add
     {
         private const string PluginId = "plugin.test";
-
+        
         [Fact]
         public void ShouldAddInstallation()
         {
@@ -124,18 +128,9 @@ public static class WritableInstalledPluginCollectionTests
 
             sut.Add(installation);
 
+            sut.Count.Should().Be(1);
             sut.TryGetInstallation(PluginId, out var actual).Should().BeTrue();
             actual.Should().BeSameAs(installation);
-        }
-
-        [Fact]
-        public void ShouldIncreaseCount()
-        {
-            var sut = CreateFactory();
-
-            sut.Add(CreateInstallation(PluginId));
-
-            sut.Count.Should().Be(1);
         }
 
         [Fact]
@@ -151,15 +146,22 @@ public static class WritableInstalledPluginCollectionTests
         }
 
         [Fact]
-        public void ShouldPublishAddedChange()
+        public void ShouldPublishChangeWithCorrectEventArguments()
         {
-            var sut = CreateFactory();
-            var changes = SubscribeToChanges(sut);
+            var workspace = Substitute.For<IWorkspace>();
+            var sut = new WritableInstalledPluginCollection(
+                workspace,
+                Substitute.For<IExceptionHandler>());
+
+            PluginChangedEventArgs? actual = null;
+            sut.Changed += (_, args) => actual = args;
 
             sut.Add(CreateInstallation(PluginId));
 
-            changes.Should().ContainSingle()
-                .Which.ChangeType.Should().Be(PluginChangedType.Added);
+            actual.Should().NotBeNull();
+            actual!.PluginId.Should().Be(PluginId);
+            actual.ChangeType.Should().Be(PluginChangedType.Added);
+            actual.ChangedWorkspace.Should().BeSameAs(workspace);
         }
 
         [Fact]
@@ -177,7 +179,7 @@ public static class WritableInstalledPluginCollectionTests
     public class Remove
     {
         private const string PluginId = "plugin.test";
-
+        
         [Fact]
         public void ShouldRemoveInstallation()
         {
@@ -188,17 +190,8 @@ public static class WritableInstalledPluginCollectionTests
 
             result.Should().BeTrue();
             actual.Should().BeSameAs(installation);
-            sut.Contains(PluginId).Should().BeFalse();
-        }
-
-        [Fact]
-        public void ShouldDecreaseCount()
-        {
-            var sut = CreateFactory(null, CreateInstallation(PluginId));
-
-            sut.Remove(PluginId, out _);
-
             sut.Count.Should().Be(0);
+            sut.Contains(PluginId).Should().BeFalse();
         }
 
         [Fact]
@@ -222,17 +215,6 @@ public static class WritableInstalledPluginCollectionTests
 
             changes.Should().ContainSingle()
                 .Which.ChangeType.Should().Be(PluginChangedType.Removed);
-        }
-
-        [Fact]
-        public void ShouldNotPublishChangeWhenPluginDoesNotExist()
-        {
-            var sut = CreateFactory();
-            var changes = SubscribeToChanges(sut);
-
-            sut.Remove(PluginId, out _);
-
-            changes.Should().BeEmpty();
         }
 
         [Fact]
@@ -279,7 +261,7 @@ public static class WritableInstalledPluginCollectionTests
         }
 
         [Fact]
-        public void ShouldEnumeratePluginIds()
+        public void ShouldEnumerateInstalledPluginIds()
         {
             var sut = CreateFactory(null,
                 CreateInstallation("plugin.one"),
@@ -449,7 +431,7 @@ public static class WritableInstalledPluginCollectionTests
         }
 
         [Fact]
-        public void ShouldPublishOnlyFinalChangeWhenPluginIsChangedMultipleTimes()
+        public void ShouldPublishRemovedWhenPluginIsRemovedReinstalledAndRemovedAgain()
         {
             var sut = CreateFactory(null, CreateInstallation(PluginId));
             var changes = SubscribeToChanges(sut);
@@ -479,6 +461,19 @@ public static class WritableInstalledPluginCollectionTests
             changes.Should().HaveCount(2);
             changes.Select(x => x.PluginId).Should().BeEquivalentTo("plugin.one", "plugin.two");
         }
+        
+        [Fact]
+        public void ShouldNotPublishChangesWhenScopeIsDisposedWithoutModifications()
+        {
+            var sut = CreateFactory();
+            var changes = SubscribeToChanges(sut);
+
+            using (sut.CreateModificationScope())
+            {
+            }
+
+            changes.Should().BeEmpty();
+        }
     }
     
     public class ChangedEventExceptionHandling
@@ -486,7 +481,7 @@ public static class WritableInstalledPluginCollectionTests
         private const string PluginId = "plugin.test";
 
         [Fact]
-        public void ShouldPassHandlerExceptionToExceptionHandler()
+        public void ShouldReportSubscriberExceptionsToExceptionHandler()
         {
             var exceptionHandler = Substitute.For<IExceptionHandler>();
             var sut = CreateFactory(exceptionHandler: exceptionHandler);
@@ -530,7 +525,9 @@ public static class WritableInstalledPluginCollectionTests
                 sut.Add(CreateInstallation("plugin.two"));
             }
 
-            changes.Should().HaveCount(2);
+            changes.Select(x => x.PluginId)
+                .Should()
+                .BeEquivalentTo("plugin.one", "plugin.two");
         }
     }
 

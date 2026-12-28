@@ -21,14 +21,13 @@ internal readonly struct AddNodeAction(IPersistentDictionary data, string? keyOv
         }
 
         var node = workspace.NodeManager.CreateNode(NodeData);
-        nodeGraph.AddNode(node, keyOverride);
         
-        if (!nodeGraph.TryGetNodeKey(node, out var key))
+        if (nodeGraph.TryAddNode(node, keyOverride) is not { } newNodeKey)
         {
-            return Task.FromResult(IUserActionExecutionOutcome.Error(new KeyNotFoundException(key)));
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new Exception("Unable to add node to node tree")));
         }
         
-        return Task.FromResult(IUserActionExecutionOutcome.Success(new DeleteNodeAction(key)));
+        return Task.FromResult(IUserActionExecutionOutcome.Success(new DeleteNodeAction(newNodeKey)));
     }
 
     public override string ToString() => $"Add Node: {NodeData}";

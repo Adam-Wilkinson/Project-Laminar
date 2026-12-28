@@ -7,6 +7,8 @@ namespace Laminar.Implementation.Workspaces.PluginLoading.Actions;
 
 internal readonly struct InstallPluginAction(VersionedPluginId pluginId) : IUserAction
 {
+    public VersionedPluginId PluginId => pluginId;
+
     public async Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
         if (context.TryGetRegisteredDependency<PluginActionDependencies>() is not { } dependencies)

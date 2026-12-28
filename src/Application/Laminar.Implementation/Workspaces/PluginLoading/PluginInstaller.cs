@@ -43,6 +43,11 @@ internal sealed class PluginInstaller(
             await installation.DisposeAsync();
             return new MayError<IPluginInstallation>(ex);
         }
+        catch
+        {
+            await installation.DisposeAsync();
+            throw;
+        }
         
         foreach (var type in assemblyTypes)
         {

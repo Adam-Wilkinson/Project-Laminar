@@ -22,8 +22,17 @@ internal sealed class PluginInfo(string id) : IPluginInfo
 
     public IReadOnlyObservableValue<SemanticVersion?> LatestVersion => _latestVersion;
 
-    public bool HasVersion(SemanticVersion version, [NotNullWhen(true)] out IList<IPluginSource>? sources) 
-        => _sortedVersions.TryGetValue(version, out sources);
+    public bool HasVersion(SemanticVersion version, [NotNullWhen(true)] out IReadOnlyList<IPluginSource>? sources)
+    {
+        if (!_sortedVersions.TryGetValue(version, out var sourcesList))
+        {
+            sources = null;
+            return false;
+        }
+
+        sources = sourcesList.AsReadOnly();
+        return true;
+    }
 
     public void AddVersion(SemanticVersion version, IPluginSource source)
     {
@@ -38,14 +47,14 @@ internal sealed class PluginInfo(string id) : IPluginInfo
         UpdateLatestVersion();
     }
 
-    public void RemoveVersion(SemanticVersion version, IPluginSource sourceSource)
+    public void RemoveVersion(SemanticVersion version, IPluginSource source)
     {
         if (!_sortedVersions.TryGetValue(version, out var sources))
         {
             return;
         }
         
-        sources.Remove(sourceSource);
+        sources.Remove(source);
         if (sources.Count != 0) return;
         
         var versionIndex = _sortedVersions.IndexOfKey(version);

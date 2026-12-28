@@ -60,5 +60,5 @@ internal readonly struct EstablishConnectionAction(ConnectionData connectionData
         return new CompoundAction(totalRequiredActions).Execute(context);
     }
 
-    public override string ToString() => $"Establish Connection";
+    public override string ToString() => "Establish Connection";
 }

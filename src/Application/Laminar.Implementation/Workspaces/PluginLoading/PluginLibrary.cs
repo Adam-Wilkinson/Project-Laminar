@@ -115,10 +115,10 @@ internal sealed class PluginLibrary(IExceptionHandler exceptionHandler) : IPlugi
             
             removedEntry.LoadedPlugins.Clear();
             _pluginSources.Remove(removedEntry);
+            _loadingSources.Remove(removedEntry);
             _sourcesChange.Notify(index);
+            removedEntry.CancelLoading();
         }
- 
-        removedEntry.CancelLoading();
     }
 
     public bool ChangeSourcePriority(IPluginSource source, int newPriority)

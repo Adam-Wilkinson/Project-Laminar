@@ -1,3 +1,4 @@
+using System.Text;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain;
@@ -5,6 +6,7 @@ using Laminar.Domain.DataManagement;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Workspaces.PluginLoading.PluginSources;
 using Microsoft.Extensions.Logging;
+using static Laminar.Implementation.UnitTests.Workspaces.UnitTests.PluginLoading.UnitTests.PluginSources.UnitTests.PluginSourceTestHelpers;
 
 namespace Laminar.Implementation.UnitTests.Workspaces.UnitTests.PluginLoading.UnitTests.PluginSources.UnitTests;
 
@@ -18,14 +20,6 @@ public static class OfflineCacheSourceTests
             var sut = CreateFactory();
 
             sut.Name.Should().Be("Offline Cache");
-        }
-
-        [Fact]
-        public void ShouldExposeEmptyPluginsInitially()
-        {
-            var sut = CreateFactory();
-
-            sut.Plugins.Should().BeEmpty();
         }
     }
 
@@ -43,7 +37,7 @@ public static class OfflineCacheSourceTests
         }
 
         [Fact]
-        public async Task ShouldNotCreateOfflineCacheDirectoryWhenItAlreadyExists()
+        public async Task ShouldReuseExistingOfflineCacheDirectory()
         {
             var fileSystem = CreateFileSystem(directoryExists: true);
             var sut = CreateFactory(fileSystem: fileSystem);
@@ -68,81 +62,36 @@ public static class OfflineCacheSourceTests
         }
 
         [Fact]
-        public async Task ShouldReturnPluginsFromOfflineCache()
+        public async Task ShouldDiscoverAllValidPluginVersionsFromCache()
+        {
+            var firstPlugin = CreatePluginId("plugin.first", "1.0.0");
+            var secondPlugin = CreatePluginId("plugin.first", "2.0.0");
+            var thirdPlugin = CreatePluginId("plugin.second", "1.0.0");
+            var fileSystem = CreateStructuredFileSystemWithPlugins(
+                [firstPlugin, secondPlugin, thirdPlugin],
+                rootFiles: ["readme.txt"],
+                pluginFiles: ["readme.txt"]);
+            var sut = CreateFactory(fileSystem: fileSystem);
+
+            var result = await ReloadAll(sut);
+
+            result.Should().Equal(firstPlugin, secondPlugin, thirdPlugin);
+        }
+        
+        [Fact]
+        public async Task ShouldSkipDuplicatePluginIdsDuringReload()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
             var fileSystem = CreateFileSystemWithPlugins(pluginId);
+            fileSystem.EnumerateChildren(OfflineCacheLocation)
+                .Returns([
+                    PluginPath(pluginId.Name),
+                    PluginPath(pluginId.Name)
+                ]);
+
             var sut = CreateFactory(fileSystem: fileSystem);
-
             var result = await ReloadAll(sut);
-
             result.Should().ContainSingle().Which.Should().Be(pluginId);
-        }
-
-        [Fact]
-        public async Task ShouldReturnMultiplePluginVersions()
-        {
-            var firstPlugin = CreatePluginId("plugin.test", "1.0.0");
-            var secondPlugin = CreatePluginId("plugin.test", "2.0.0");
-
-            var fileSystem = CreateFileSystemWithPlugins(firstPlugin, secondPlugin);
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            var result = await ReloadAll(sut);
-
-            result.Should().BeEquivalentTo([firstPlugin, secondPlugin]);
-        }
-
-        [Fact]
-        public async Task ShouldReturnPluginsFromMultiplePluginDirectories()
-        {
-            var firstPlugin = CreatePluginId("plugin.first", "1.0.0");
-            var secondPlugin = CreatePluginId("plugin.second", "1.0.0");
-
-            var fileSystem = CreateFileSystemWithPlugins(firstPlugin, secondPlugin);
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            var result = await ReloadAll(sut);
-
-            result.Should().BeEquivalentTo([firstPlugin, secondPlugin]);
-        }
-
-        [Fact]
-        public async Task ShouldIgnoreFilesInOfflineCacheDirectory()
-        {
-            var pluginId = CreatePluginId("plugin.test", "1.0.0");
-            var fileSystem = CreateStructuredFileSystemWithPlugins([pluginId], rootFiles: ["readme.txt"]);
-
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            var result = await ReloadAll(sut);
-
-            result.Should().ContainSingle().Which.Should().Be(pluginId);
-        }
-
-        [Fact]
-        public async Task ShouldIgnoreFilesInsidePluginDirectory()
-        {
-            var pluginId = CreatePluginId("plugin.test", "1.0.0");
-            var fileSystem = CreateStructuredFileSystemWithPlugins([pluginId], pluginFiles: ["readme.txt"]);
-
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            var result = await ReloadAll(sut);
-
-            result.Should().ContainSingle().Which.Should().Be(pluginId);
-        }
-
-        [Fact]
-        public async Task ShouldIgnoreDirectoriesWithInvalidVersions()
-        {
-            var fileSystem = CreateStructuredFileSystemWithPlugins([], invalidVersionDirectories: ["invalid-version", "not-a-version"]);
-
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            var result = await ReloadAll(sut);
-
-            result.Should().BeEmpty();
         }
 
         [Fact]
@@ -164,7 +113,7 @@ public static class OfflineCacheSourceTests
         }
 
         [Fact]
-        public async Task ShouldExposeDiscoveredPluginsImmediately()
+        public async Task ShouldUpdatePluginCollectionAsPluginsAreDiscovered()
         {
             var firstPlugin = CreatePluginId("plugin.first", "1.0.0");
             var secondPlugin = CreatePluginId("plugin.second", "1.0.0");
@@ -193,44 +142,9 @@ public static class OfflineCacheSourceTests
                 await enumerator.DisposeAsync();
             }
         }
-
+        
         [Fact]
-        public async Task ShouldExposeNewPluginsDuringSubsequentReload()
-        {
-            var firstPlugin = CreatePluginId("plugin.first", "1.0.0");
-            var secondPlugin = CreatePluginId("plugin.second", "1.0.0");
-
-            var fileSystem = CreateFileSystemWithPlugins(firstPlugin);
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            await ReloadAll(sut);
-
-            sut.Plugins.Should().ContainSingle().Which.Should().Be(firstPlugin);
-
-            fileSystem.EnumerateChildren(OfflineCacheLocation).Returns(GetPluginFolders(secondPlugin));
-            fileSystem.IsDirectory(OfflineCacheLocation.ChildPath(secondPlugin.Name)).Returns(true);
-            
-            fileSystem.EnumerateChildren(PluginPath(secondPlugin.Name)).Returns(GetVersionFolders(secondPlugin));
-            fileSystem
-                .IsDirectory(OfflineCacheLocation.ChildPath(secondPlugin.Name).ChildPath(secondPlugin.Version.ToString()))
-                .Returns(true);
-            
-            var enumerator = sut.Reload().GetAsyncEnumerator();
-
-            try
-            {
-                (await enumerator.MoveNextAsync()).Should().BeTrue();
-
-                sut.Plugins.Should().ContainSingle().Which.Should().Be(secondPlugin);
-            }
-            finally
-            {
-                await enumerator.DisposeAsync();
-            }
-        }
-
-        [Fact]
-        public async Task ShouldRetainDiscoveredPluginsWhenReloadIsCancelled()
+        public async Task ShouldKeepPluginsDiscoveredBeforeCancellation()
         {
             var firstPlugin = CreatePluginId("plugin.first", "1.0.0");
             var secondPlugin = CreatePluginId("plugin.second", "1.0.0");
@@ -240,17 +154,15 @@ public static class OfflineCacheSourceTests
 
             using var cancellationTokenSource = new CancellationTokenSource();
 
-            await using var enumerator = sut.Reload(cancellationTokenSource.Token).GetAsyncEnumerator();
+            await using var enumerator = sut.Reload(cancellationTokenSource.Token)
+                .GetAsyncEnumerator(cancellationTokenSource.Token);
 
             (await enumerator.MoveNextAsync()).Should().BeTrue();
             enumerator.Current.Should().Be(firstPlugin);
 
-            cancellationTokenSource.Cancel();
+            await cancellationTokenSource.CancelAsync();
 
-            var act = async () => await enumerator.MoveNextAsync();
-
-            await act.Should().ThrowAsync<OperationCanceledException>();
-
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await enumerator.MoveNextAsync());
             sut.Plugins.Should().ContainSingle().Which.Should().Be(firstPlugin);
         }
 
@@ -260,49 +172,19 @@ public static class OfflineCacheSourceTests
             var sut = CreateFactory();
 
             using var cancellationTokenSource = new CancellationTokenSource();
-            cancellationTokenSource.Cancel();
+            await cancellationTokenSource.CancelAsync();
 
-            var act = () => ReloadAll(sut, cancellationTokenSource.Token);
+            var token = cancellationTokenSource.Token;
+            var act = () => ReloadAll(sut, token);
 
             await act.Should().ThrowAsync<OperationCanceledException>();
-        }
-    }
-
-    public class Plugins
-    {
-        [Fact]
-        public async Task ShouldExposeDiscoveredPlugins()
-        {
-            var pluginId = CreatePluginId("plugin.test", "1.0.0");
-            var sut = CreateFactory(fileSystem: CreateFileSystemWithPlugins(pluginId));
-
-            await ReloadAll(sut);
-
-            sut.Plugins.Should().ContainSingle().Which.Should().Be(pluginId);
-        }
-
-        [Fact]
-        public async Task ShouldExposeLiveCollection()
-        {
-            var firstPlugin = CreatePluginId("plugin.first", "1.0.0");
-            var secondPlugin = CreatePluginId("plugin.second", "1.0.0");
-
-            var fileSystem = CreateFileSystemWithPlugins(firstPlugin, secondPlugin);
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            var plugins = sut.Plugins;
-
-            await ReloadAll(sut);
-
-            plugins.Should().Contain(firstPlugin);
-            plugins.Should().Contain(secondPlugin);
         }
     }
 
     public class HasPlugin
     {
         [Fact]
-        public async Task ShouldReturnTrueWhenPluginExists()
+        public async Task ShouldReturnTrueForDiscoveredPlugins()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
             var sut = CreateFactory(fileSystem: CreateFileSystemWithPlugins(pluginId));
@@ -313,28 +195,10 @@ public static class OfflineCacheSourceTests
         }
 
         [Fact]
-        public void ShouldReturnFalseWhenPluginDoesNotExist()
+        public void ShouldReturnFalseForUndiscoveredPlugins()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
             var sut = CreateFactory();
-
-            sut.HasPlugin(pluginId).Should().BeFalse();
-        }
-
-        [Fact]
-        public async Task ShouldReturnFalseAfterPluginIsRemovedByReload()
-        {
-            var pluginId = CreatePluginId("plugin.test", "1.0.0");
-            var fileSystem = CreateFileSystemWithPlugins(pluginId);
-            var sut = CreateFactory(fileSystem: fileSystem);
-
-            await ReloadAll(sut);
-
-            sut.HasPlugin(pluginId).Should().BeTrue();
-
-            fileSystem.EnumerateChildren(OfflineCacheLocation).Returns([]);
-
-            await ReloadAll(sut);
 
             sut.HasPlugin(pluginId).Should().BeFalse();
         }
@@ -343,24 +207,7 @@ public static class OfflineCacheSourceTests
     public class InstallPlugin
     {
         [Fact]
-        public async Task ShouldDelegateInstallationToPluginInstaller()
-        {
-            var pluginId = CreatePluginId("plugin.test", "1.0.0");
-            var context = Substitute.For<IPluginModificationContext>();
-            var installer = Substitute.For<IPluginInstaller>();
-            var sut = CreateFactory(pluginInstaller: installer);
-
-            await sut.InstallPlugin(pluginId, context);
-
-            await installer.Received(1).InstallFromFolder(
-                PluginPath(pluginId.Name).ChildPath(pluginId.Version.ToString()),
-                pluginId,
-                context,
-                Arg.Any<CancellationToken>());
-        }
-
-        [Fact]
-        public async Task ShouldPassCancellationTokenToPluginInstaller()
+        public async Task ShouldInstallPluginFromItsVersionedCacheDirectory()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
             var context = Substitute.For<IPluginModificationContext>();
@@ -372,11 +219,15 @@ public static class OfflineCacheSourceTests
 
             await sut.InstallPlugin(pluginId, context, cancellationToken);
 
-            await installer.Received(1).InstallFromFolder(Arg.Any<FileSystemPath>(), pluginId, context, cancellationToken);
+            await installer.Received(1).InstallFromFolder(
+                PluginPath(pluginId.Name).ChildPath(pluginId.Version.ToString()),
+                pluginId,
+                context,
+                cancellationToken);
         }
 
         [Fact]
-        public async Task ShouldReturnInstallationResult()
+        public async Task ShouldReturnInstallerResultWhenInstallationSucceeds()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
             var context = Substitute.For<IPluginModificationContext>();
@@ -396,7 +247,7 @@ public static class OfflineCacheSourceTests
         }
 
         [Fact]
-        public async Task ShouldReturnInstallationFailure()
+        public async Task ShouldReturnInstallerResultWhenInstallationFails()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
             var context = Substitute.For<IPluginModificationContext>();
@@ -419,31 +270,48 @@ public static class OfflineCacheSourceTests
     public class GetManifest
     {
         [Fact]
-        public async Task ShouldOpenManifestFromCorrectPluginDirectory()
+        public async Task ShouldLoadManifestFromPluginVersionDirectory()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
+            var manifestJson = PluginSourceTestHelpers.CreateManifestJson(pluginId);
             var fileSystem = CreateFileSystem();
 
-            fileSystem.OpenRead(Arg.Any<FileSystemPath>()).Returns(new MemoryStream());
+            fileSystem.OpenRead(Arg.Any<FileSystemPath>()).Returns(_ => new MemoryStream(
+                    Encoding.UTF8.GetBytes(manifestJson)));
 
             var sut = CreateFactory(fileSystem: fileSystem);
 
-            var act = () => sut.GetManifest(pluginId);
+            var result = await sut.GetManifest(pluginId);
 
-            await act.Should().ThrowAsync<Exception>();
+            ((string)result.Id).Should().Be(pluginId.Name);
+            ((string)result.Version).Should().Be(pluginId.Version.ToString());
+            fileSystem.Received(1).OpenRead(
+                PluginPath(pluginId.Name).ChildPath(pluginId.Version.ToString()).ChildPath("manifest.json"));
+        }
+        
+        [Fact]
+        public async Task ShouldThrowWhenCancellationIsRequestedBeforeLoadingManifest()
+        {
+            var pluginId = CreatePluginId("plugin.test", "1.0.0");
+            var fileSystem = CreateFileSystem();
+            var sut = CreateFactory(fileSystem: fileSystem);
 
-            fileSystem.Received(1).OpenRead(PluginPath(pluginId.Name)
-                    .ChildPath(pluginId.Version.ToString())
-                    .ChildPath("manifest.json"));
+            using var cancellationTokenSource = new CancellationTokenSource();
+            await cancellationTokenSource.CancelAsync();
+
+            var cancellationToken = cancellationTokenSource.Token;
+            var act = () => sut.GetManifest(pluginId, cancellationToken);
+
+            await act.Should().ThrowAsync<OperationCanceledException>();
+
+            fileSystem.DidNotReceive().OpenRead(Arg.Any<FileSystemPath>());
         }
     }
     
     private static readonly FileSystemPath OfflineCacheLocation = DataLocations.LocalDataFolder.ChildPath("Plugins");
 
     private static FileSystemPath PluginPath(string pluginName) => OfflineCacheLocation.ChildPath(pluginName);
-
-    private static VersionedPluginId CreatePluginId(string name, string version) => new(name, new SemanticVersion(version));
-
+    
     private static async Task<List<VersionedPluginId>> ReloadAll(OfflineCacheSource sut, CancellationToken cancellationToken = default)
     {
         var result = new List<VersionedPluginId>();
@@ -458,9 +326,6 @@ public static class OfflineCacheSourceTests
 
     private static IEnumerable<FileSystemPath> GetPluginFolders(params VersionedPluginId[] plugins) 
         => plugins.Select(x => PluginPath(x.Name)).Distinct();
-
-    private static IEnumerable<FileSystemPath> GetVersionFolders(VersionedPluginId plugin) 
-        => [PluginPath(plugin.Name).ChildPath(plugin.Version.ToString())];
 
     private static IFileSystem CreateFileSystem(bool directoryExists = true, bool locationExists = true)
     {

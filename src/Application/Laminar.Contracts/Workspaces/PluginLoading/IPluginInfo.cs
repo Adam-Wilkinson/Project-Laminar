@@ -31,5 +31,5 @@ public interface IPluginInfo
     /// <param name="version">The version to look for.</param>
     /// <param name="sources">The sources providing the version, or <see langword="null"/> if not found.</param>
     /// <returns><see langword="true"/> if the version is available; otherwise, <see langword="false"/>.</returns>
-    public bool HasVersion(SemanticVersion version, [NotNullWhen(true)] out IList<IPluginSource>? sources);
+    public bool HasVersion(SemanticVersion version, [NotNullWhen(true)] out IReadOnlyList<IPluginSource>? sources);
 }

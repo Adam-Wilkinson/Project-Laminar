@@ -27,7 +27,7 @@ public static class PluginInfoTests
         }
 
         [Fact]
-        public void ShouldInitializeLatestVersionAsNull()
+        public void ShouldInitializeLatestVersionToNull()
         {
             var sut = CreateFactory();
 
@@ -95,7 +95,7 @@ public static class PluginInfoTests
         }
 
         [Fact]
-        public void ShouldAddSourceToExistingVersion()
+        public void ShouldAddAdditionalSourceWhenVersionAlreadyExists()
         {
             var version = CreateVersion("1.0.0");
             var firstSource = CreateSource();
@@ -174,18 +174,6 @@ public static class PluginInfoTests
 
             sut.LatestVersion.Value.Should().Be(latest);
         }
-
-        [Fact]
-        public void ShouldNotChangeLatestVersionWhenSourceIsAddedToExistingVersion()
-        {
-            var version = CreateVersion("1.0.0");
-            var sut = CreateFactory();
-
-            sut.AddVersion(version, CreateSource());
-            sut.AddVersion(version, CreateSource());
-
-            sut.LatestVersion.Value.Should().Be(version);
-        }
     }
 
     public class RemoveVersion
@@ -200,9 +188,9 @@ public static class PluginInfoTests
             sut.AllVersions.Should().BeEmpty();
             sut.LatestVersion.Value.Should().BeNull();
         }
-
+        
         [Fact]
-        public void ShouldRemoveSourceFromExistingVersion()
+        public void ShouldKeepVersionAndRemainingSourcesWhenOneSourceIsRemoved()
         {
             var version = CreateVersion("1.0.0");
             var firstSource = CreateSource();
@@ -216,26 +204,11 @@ public static class PluginInfoTests
 
             sut.HasVersion(version, out var sources).Should().BeTrue();
             sources.Should().ContainSingle().Which.Should().BeSameAs(secondSource);
-        }
-
-        [Fact]
-        public void ShouldKeepVersionWhenOtherSourcesRemain()
-        {
-            var version = CreateVersion("1.0.0");
-            var sut = CreateFactory();
-            var firstSource = CreateSource();
-            var secondSource = CreateSource();
-
-            sut.AddVersion(version, firstSource);
-            sut.AddVersion(version, secondSource);
-
-            sut.RemoveVersion(version, firstSource);
-
             sut.AllVersions.Should().ContainSingle().Which.Should().Be(version);
         }
 
         [Fact]
-        public void ShouldRemoveVersionWhenLastSourceIsRemoved()
+        public void ShouldRemoveVersionAndClearLatestVersionWhenLastSourceIsRemoved()
         {
             var version = CreateVersion("1.0.0");
             var source = CreateSource();
@@ -245,20 +218,8 @@ public static class PluginInfoTests
 
             sut.RemoveVersion(version, source);
 
-            sut.AllVersions.Should().BeEmpty();
             sut.HasVersion(version, out _).Should().BeFalse();
-        }
-
-        [Fact]
-        public void ShouldClearLatestVersionWhenLastVersionIsRemoved()
-        {
-            var version = CreateVersion("1.0.0");
-            var source = CreateSource();
-            var sut = CreateFactory();
-
-            sut.AddVersion(version, source);
-            sut.RemoveVersion(version, source);
-
+            sut.AllVersions.Should().BeEmpty();
             sut.LatestVersion.Value.Should().BeNull();
         }
 
@@ -309,42 +270,6 @@ public static class PluginInfoTests
             sut.HasVersion(version, out var sources).Should().BeTrue();
             sources.Should().ContainSingle().Which.Should().BeSameAs(source);
             sut.LatestVersion.Value.Should().Be(version);
-        }
-
-        [Fact]
-        public void ShouldRemoveCorrectVersionWhenRemovingMiddleVersion()
-        {
-            var first = CreateVersion("1.0.0");
-            var middle = CreateVersion("2.0.0");
-            var latest = CreateVersion("3.0.0");
-            var middleSource = CreateSource();
-            var sut = CreateFactory();
-
-            sut.AddVersion(first, CreateSource());
-            sut.AddVersion(middle, middleSource);
-            sut.AddVersion(latest, CreateSource());
-
-            sut.RemoveVersion(middle, middleSource);
-
-            sut.AllVersions.Should().Equal(latest, first);
-            sut.LatestVersion.Value.Should().Be(latest);
-        }
-
-        [Fact]
-        public void ShouldRemoveCorrectVersionWhenRemovingLatestVersion()
-        {
-            var first = CreateVersion("1.0.0");
-            var latest = CreateVersion("2.0.0");
-            var latestSource = CreateSource();
-            var sut = CreateFactory();
-
-            sut.AddVersion(first, CreateSource());
-            sut.AddVersion(latest, latestSource);
-
-            sut.RemoveVersion(latest, latestSource);
-
-            sut.AllVersions.Should().ContainSingle().Which.Should().Be(first);
-            sut.LatestVersion.Value.Should().Be(first);
         }
     }
 

@@ -1,6 +1,7 @@
 namespace Laminar.Domain.Notifications;
 
-public class DismissableNotification<TData>(Func<Task> dismiss) : DismissableNotification(dismiss), IDismissableNotification<TData>
+public class DismissableNotification<TData>(Func<Task> dismiss) 
+    : DismissableNotification(dismiss), IDismissableNotification<TData>, INotification<TData>
 {
     public required TData Data { get; init; }
 }

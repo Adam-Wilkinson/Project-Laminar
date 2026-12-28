@@ -13,14 +13,14 @@ namespace Laminar.Implementation.Scripting;
 internal sealed class ScriptingContext : IScriptingContext
 {
     private readonly IScriptExecutionInstance _executionInstance; 
-    private readonly IDisposable _connectionsSubscription;
+    private readonly IDisposable _nodeGraphSubscriptions;
     private readonly IWritableNodeGraph _nodeGraph;
 
     public ScriptingContext(IWritableNodeGraph nodeGraph, IExecutionManager executionManager)
     {
         _nodeGraph = nodeGraph;
         _executionInstance = executionManager.CreateExecutionInstance(nodeGraph);
-        _connectionsSubscription = new CompositeDisposable(
+        _nodeGraphSubscriptions = new CompositeDisposable(
             nodeGraph.Connections.SubscribeForEach(OnConnectionAdded, OnConnectionRemoved),
             nodeGraph.Nodes.SubscribeForEach(OnNodeAdded, OnNodeRemoved));
     }
@@ -35,7 +35,12 @@ internal sealed class ScriptingContext : IScriptingContext
     
     public void Dispose()
     {
-        _connectionsSubscription.Dispose();
+        foreach (var node in _nodeGraph.Nodes)
+        {
+            node.Dispose();
+        }
+        
+        _nodeGraphSubscriptions.Dispose();
         _nodeGraph.Dispose();
     }
     

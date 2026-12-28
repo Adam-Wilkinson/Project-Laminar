@@ -70,7 +70,7 @@ internal sealed class LocalFolderSource(
 
             if (string.IsNullOrWhiteSpace(pluginId.Name))
             {
-                await handler.OnExceptionAsync(new InvalidOperationException("Empty plugin name"), cancellationToken);
+                await handler.OnExceptionAsync(new InvalidPluginIdException(pluginId.Name), cancellationToken);
                 continue;
             }
             

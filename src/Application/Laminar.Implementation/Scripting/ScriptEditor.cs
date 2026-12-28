@@ -4,7 +4,6 @@ using Laminar.Contracts.Scripting.Connection;
 using Laminar.Contracts.Scripting.NodeWrapping;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Base.ActionSystem;
-using Laminar.Implementation.Scripting.Connections;
 using Laminar.Implementation.Scripting.UserActions;
 using Laminar.PluginFramework.NodeSystem.Connectors;
 
@@ -67,10 +66,8 @@ internal class ScriptEditor(IEnumerable<IConnectionBridger> connectionBridgers) 
     {
         foreach (var bridger in connectionBridgers)
         {
-            if (bridger.TryGetBridgeAction(outputConnector, inputConnector, writableNodeGraph) is not
-                { } action) continue;
-
-            return action;
+            if (bridger.TryGetBridgeAction(outputConnector, inputConnector, writableNodeGraph) is { } action) 
+                return action;
         }
 
         return null;

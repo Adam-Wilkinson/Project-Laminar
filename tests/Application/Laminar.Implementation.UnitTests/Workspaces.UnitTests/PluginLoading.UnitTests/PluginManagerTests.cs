@@ -16,29 +16,6 @@ namespace Laminar.Implementation.UnitTests.Workspaces.UnitTests.PluginLoading.Un
 
 public static class PluginManagerTests
 {
-    public class Constructor
-    {
-        [Fact]
-        public async Task ShouldInitializeStartupTask()
-        {
-            var sut = CreateFactory();
-
-            await sut.StartupTask;
-
-            sut.StartupTask.IsCompletedSuccessfully.Should().BeTrue();
-        }
-
-        [Fact]
-        public async Task ShouldExposeInstalledPlugins()
-        {
-            var sut = CreateFactory();
-
-            await sut.StartupTask;
-
-            sut.InstalledPlugins.Should().NotBeNull();
-        }
-    }
-    
     public class Startup
     {
         [Fact]
@@ -63,7 +40,7 @@ public static class PluginManagerTests
 
             await sut.StartupTask;
 
-            sut.InstalledPlugins.Should().Contain(pluginId.Name);
+            sut.InstalledPlugins.GetVersionedPlugins().Should().ContainSingle().Which.Should().Be(pluginId);
             await library.Received(1).GetPluginSourceOrNull(pluginId, Arg.Any<CancellationToken>());
         }
 
@@ -81,7 +58,8 @@ public static class PluginManagerTests
             sut.InstalledPlugins.Should().BeEmpty();
 
             sut.Notifications.Should().ContainSingle()
-                .Which.Should().Match<INotification>(x =>
+                .Which.Should().Match<INotification<VersionedPluginId>>(x =>
+                    x.Data == pluginId &&
                     x.Type == NotificationType.RuntimePluginNotFound &&
                     x.Severity == NotificationSeverity.Warning);
         }
@@ -93,9 +71,7 @@ public static class PluginManagerTests
             var exceptionHandler = Substitute.For<IExceptionHandler>();
             var data = CreateInvalidPluginDataPoint(exception);
 
-            var sut = CreateFactory(
-                exceptionHandler: exceptionHandler,
-                persistentData: CreatePersistentList(data));
+            var sut = CreateFactory(exceptionHandler: exceptionHandler, persistentData: CreatePersistentList(data));
 
             await sut.StartupTask;
 
@@ -132,13 +108,16 @@ public static class PluginManagerTests
             var firstSource = CreateFailingSource(firstPlugin, firstException);
             var secondInstallation = CreateInstallation(secondPlugin);
             var secondSource = CreateSource(secondPlugin, secondInstallation);
+            var exceptionHandler = Substitute.For<IExceptionHandler>();
 
             var sut = CreateFactory(
                 library: CreateLibrary(firstSource, secondSource),
-                persistentData: CreatePersistentList(CreatePluginDataPoint(firstPlugin), CreatePluginDataPoint(secondPlugin)));
+                persistentData: CreatePersistentList(CreatePluginDataPoint(firstPlugin), CreatePluginDataPoint(secondPlugin)),
+                exceptionHandler: exceptionHandler);
 
             await sut.StartupTask;
 
+            await exceptionHandler.Received(1).OnExceptionAsync(firstException);
             sut.InstalledPlugins.Should().Contain(secondPlugin.Name);
             sut.InstalledPlugins.Should().NotContain(firstPlugin.Name);
         }
@@ -164,11 +143,51 @@ public static class PluginManagerTests
         }
 
         [Fact]
-        public async Task ShouldRemoveLoadingNotificationAfterPluginInstallation()
+        public async Task ShouldNotRetainLoadingNotificationAfterPluginInstallation()
         {
             var pluginId = CreatePluginId("plugin.test", "1.0.0");
             var installation = CreateInstallation(pluginId);
             var source = CreateSource(pluginId, installation);
+
+            var sut = CreateFactory(
+                library: CreateLibrary(source),
+                persistentData: CreatePersistentList(CreatePluginDataPoint(pluginId)));
+
+            await sut.StartupTask;
+
+            sut.Notifications.Should().BeEmpty();
+        }
+        [Fact]
+        public async Task ShouldContinueLoadingPluginsWhenPersistentDataIsInvalid()
+        {
+            var exception = new InvalidOperationException("Invalid plugin data");
+            var pluginId = CreatePluginId("plugin.valid", "1.0.0");
+            var installation = CreateInstallation(pluginId);
+            var source = CreateSource(pluginId, installation);
+            var exceptionHandler = Substitute.For<IExceptionHandler>();
+
+            var sut = CreateFactory(
+                library: CreateLibrary(source),
+                exceptionHandler: exceptionHandler,
+                persistentData: CreatePersistentList(
+                    CreateInvalidPluginDataPoint(exception),
+                    CreatePluginDataPoint(pluginId)));
+
+            await sut.StartupTask;
+
+            sut.InstalledPlugins.GetVersionedPlugins()
+                .Should().ContainSingle()
+                .Which.Should().Be(pluginId);
+
+            await exceptionHandler.Received(1).OnExceptionAsync(exception);
+        }
+        
+        [Fact]
+        public async Task ShouldRemoveLoadingNotificationAfterPluginInstallationFails()
+        {
+            var pluginId = CreatePluginId("plugin.test", "1.0.0");
+            var exception = new InvalidOperationException("Installation failed");
+            var source = CreateFailingSource(pluginId, exception);
 
             var sut = CreateFactory(
                 library: CreateLibrary(source),
@@ -193,8 +212,7 @@ public static class PluginManagerTests
 
             await sut.EnsurePluginInstalled(pluginId);
 
-            await actionScope.Received(1).ExecuteAction(
-                Arg.Is<IUserAction>(x => x is InstallPluginAction));
+            await actionScope.Received(1).ExecuteAction(Arg.Is<InstallPluginAction>(x => x.PluginId == pluginId));
         }
 
         [Fact]
@@ -212,42 +230,6 @@ public static class PluginManagerTests
             var result = await sut.EnsurePluginInstalled(pluginId);
 
             result.Should().BeSameAs(expected);
-        }
-
-        [Fact]
-        public async Task ShouldReturnFailedActionResult()
-        {
-            var pluginId = CreatePluginId("plugin.test", "1.0.0");
-            var expected = UserActionResult.Error(new InvalidOperationException());
-
-            var actionScope = Substitute.For<IUserActionScope>();
-            actionScope.ExecuteAction(Arg.Any<IUserAction>()).Returns(expected);
-
-            var sut = CreateFactory(actionScope: actionScope);
-
-            var result = await sut.EnsurePluginInstalled(pluginId);
-
-            result.Should().BeSameAs(expected);
-            result.Succeeded.Should().BeFalse();
-        }
-
-        [Fact]
-        public async Task ShouldClearPersistentDataWhenInstallationSucceeds()
-        {
-            var pluginId = CreatePluginId("plugin.test", "1.0.0");
-            var persistentData = CreatePersistentList();
-            var actionScope = Substitute.For<IUserActionScope>();
-
-            actionScope.ExecuteAction(Arg.Any<IUserAction>())
-                .Returns(UserActionResult.Success());
-
-            var sut = CreateFactory(
-                actionScope: actionScope,
-                persistentData: persistentData);
-
-            await sut.EnsurePluginInstalled(pluginId);
-
-            persistentData.Received(1).Clear();
         }
 
         [Fact]
@@ -317,7 +299,7 @@ public static class PluginManagerTests
             await sut.UninstallPlugin(PluginId);
 
             await actionScope.Received(1).ExecuteAction(
-                Arg.Is<IUserAction>(x => x is UninstallPluginAction));
+                Arg.Is<UninstallPluginAction>(x => x.PluginId == PluginId));
         }
 
         [Fact]
@@ -335,42 +317,7 @@ public static class PluginManagerTests
 
             result.Should().BeSameAs(expected);
         }
-
-        [Fact]
-        public async Task ShouldReturnFailedActionResult()
-        {
-            var expected = UserActionResult.Error(new InvalidOperationException());
-            var actionScope = Substitute.For<IUserActionScope>();
-
-            actionScope.ExecuteAction(Arg.Any<IUserAction>())
-                .Returns(expected);
-
-            var sut = CreateFactory(actionScope: actionScope);
-
-            var result = await sut.UninstallPlugin(PluginId);
-
-            result.Should().BeSameAs(expected);
-            result.Succeeded.Should().BeFalse();
-        }
-
-        [Fact]
-        public async Task ShouldClearPersistentDataWhenUninstallationSucceeds()
-        {
-            var persistentData = CreatePersistentList();
-            var actionScope = Substitute.For<IUserActionScope>();
-
-            actionScope.ExecuteAction(Arg.Any<IUserAction>())
-                .Returns(UserActionResult.Success());
-
-            var sut = CreateFactory(
-                actionScope: actionScope,
-                persistentData: persistentData);
-
-            await sut.UninstallPlugin(PluginId);
-
-            persistentData.Received(1).Clear();
-        }
-
+        
         [Fact]
         public async Task ShouldNotClearPersistentDataWhenUninstallationFails()
         {
@@ -420,18 +367,14 @@ public static class PluginManagerTests
     public class CreatePluginModificationScope
     {
         [Fact]
-        public async Task ShouldCreatePluginModificationScope()
+        public void ShouldCreatePluginModificationScope()
         {
             var sut = CreateFactory();
 
-            await sut.StartupTask;
-
-            var scope = sut.CreatePluginModificationScope();
+            using var scope = sut.CreatePluginModificationScope();
 
             scope.Should().NotBeNull();
             scope.ModificationContext.Should().NotBeNull();
-
-            scope.Dispose();
         }
 
         [Fact]

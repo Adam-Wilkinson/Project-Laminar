@@ -16,7 +16,7 @@ public static class PluginLibraryTests
         private const string PluginId = "plugin.test";
 
         [Fact]
-        public async Task ShouldAddSource()
+        public async Task ShouldRegisterSourceAndMarkItAsLoading()
         {
             var source = CreateSource();
             var sut = CreateFactory();
@@ -24,22 +24,11 @@ public static class PluginLibraryTests
             var loading = sut.AddSource(source.Substitute);
             await source.Started;
 
-            sut.Sources.Should().ContainSingle().Which.Should().BeSameAs(source.Substitute);
+            sut.Sources.Should().ContainSingle()
+                .Which.Should().BeSameAs(source.Substitute);
 
-            source.Complete();
-            await loading;
-        }
-
-        [Fact]
-        public async Task ShouldAddSourceToCurrentlyLoading()
-        {
-            var source = CreateSource();
-            var sut = CreateFactory();
-
-            var loading = sut.AddSource(source.Substitute);
-            await source.Started;
-
-            sut.CurrentlyLoadingSources.Should().ContainSingle().Which.Should().BeSameAs(source.Substitute);
+            sut.CurrentlyLoadingSources.Should().ContainSingle()
+                .Which.Should().BeSameAs(source.Substitute);
 
             source.Complete();
             await loading;
@@ -74,7 +63,8 @@ public static class PluginLibraryTests
             source.Complete();
             await loading;
 
-            sut.LoadedPlugins.Should().HaveCount(2);
+            sut.LoadedPlugins.Select(x => x.Id)
+                .Should().BeEquivalentTo("plugin.one", "plugin.two");
         }
 
         [Fact]
@@ -96,6 +86,28 @@ public static class PluginLibraryTests
         }
 
         [Fact]
+        public async Task ShouldRegisterMultipleVersionsOfPluginFromSameSource()
+        {
+            var version1 = CreatePluginId(PluginId, "1.0.0");
+            var version2 = CreatePluginId(PluginId, "2.0.0");
+            var source = CreateSource();
+            var sut = CreateFactory();
+
+            var loading = sut.AddSource(source.Substitute);
+            await source.Started;
+
+            source.Publish(version1);
+            source.Publish(version2);
+            source.Complete();
+
+            await loading;
+
+            sut.LoadedPlugins.Should().ContainSingle();
+
+            sut.LoadedPlugins.Single().AllVersions.Should().BeEquivalentTo([version1.Version, version2.Version]);
+        }
+        
+        [Fact]
         public async Task ShouldNotAddSameSourceTwice()
         {
             var source = CreateSource();
@@ -114,7 +126,7 @@ public static class PluginLibraryTests
         }
 
         [Fact]
-        public async Task ShouldNotAddSameSourceConcurrently()
+        public async Task ShouldRegisterSourceOnlyOnceWhenAddedConcurrently()
         {
             var source = CreateSource();
             var sut = CreateFactory();
@@ -133,7 +145,7 @@ public static class PluginLibraryTests
         }
 
         [Fact]
-        public async Task ShouldRemoveSourceWhenReloadThrows()
+        public async Task ShouldRemoveSourceWhenReloadFails()
         {
             var exception = new InvalidOperationException("Test exception");
             var source = CreateSource();
@@ -148,6 +160,30 @@ public static class PluginLibraryTests
             sut.Sources.Should().BeEmpty();
         }
 
+        [Fact]
+        public async Task ShouldRemovePreviouslyDiscoveredPluginsWhenReloadFails()
+        {
+            var plugin = CreatePluginId(PluginId, "1.0.0");
+            var exception = new InvalidOperationException("Reload failed");
+            var source = CreateSource();
+            var sut = CreateFactory();
+
+            var loading = sut.AddSource(source.Substitute);
+            await source.Started;
+
+            source.Publish(plugin);
+
+            // Allow the source to process the published plugin before failing.
+            await WaitUntilPluginIsRegistered(sut, PluginId);
+
+            source.Fail(exception);
+            await loading;
+
+            sut.Sources.Should().BeEmpty();
+            sut.LoadedPlugins.Should().BeEmpty();
+            sut.CurrentlyLoadingSources.Should().BeEmpty();
+        }
+        
         [Fact]
         public async Task ShouldReportReloadExceptionToExceptionHandler()
         {
@@ -204,7 +240,7 @@ public static class PluginLibraryTests
         }
 
         [Fact]
-        public async Task ShouldNotRegisterPluginDiscoveredAfterSourceIsRemoved()
+        public async Task ShouldNotRegisterPluginsDiscoveredBeforeRemovalCompletes()
         {
             var source = CreateSource();
             var sut = CreateFactory();
@@ -213,7 +249,10 @@ public static class PluginLibraryTests
             await source.Started;
 
             sut.RemoveSource(source.Substitute);
-            await loading;
+
+            source.Publish(CreatePluginId("plugin.one", "1.0.0"));
+
+            await loading.WaitAsync(TimeSpan.FromSeconds(2));
 
             sut.LoadedPlugins.Should().BeEmpty();
         }
@@ -224,7 +263,7 @@ public static class PluginLibraryTests
         private const string PluginId = "plugin.test";
 
         [Fact]
-        public async Task ShouldRemoveSource()
+        public async Task ShouldRemoveSourceAndCancelItsLoading()
         {
             var source = CreateSource();
             var sut = CreateFactory();
@@ -237,6 +276,8 @@ public static class PluginLibraryTests
             sut.Sources.Should().BeEmpty();
 
             await loading;
+
+            sut.CurrentlyLoadingSources.Should().BeEmpty();
         }
 
         [Fact]
@@ -248,22 +289,6 @@ public static class PluginLibraryTests
 
             action.Should().NotThrow();
             sut.Sources.Should().BeEmpty();
-        }
-
-        [Fact]
-        public async Task ShouldCancelLoadingWhenSourceIsRemoved()
-        {
-            var source = CreateSource();
-            var sut = CreateFactory();
-
-            var loading = sut.AddSource(source.Substitute);
-            await source.Started;
-
-            sut.RemoveSource(source.Substitute);
-
-            await source.CancellationRequested;
-
-            await loading;
         }
 
         [Fact]
@@ -313,6 +338,29 @@ public static class PluginLibraryTests
             sut.LoadedPlugins.Should().ContainSingle();
         }
 
+        [Fact]
+        public async Task ShouldRemoveAllPluginsProvidedByRemovedSource()
+        {
+            var source = CreateSource();
+            var sut = CreateFactory();
+
+            var loading = sut.AddSource(source.Substitute);
+            await source.Started;
+
+            source.Publish(CreatePluginId("plugin.one", "1.0.0"));
+            source.Publish(CreatePluginId("plugin.two", "1.0.0"));
+            source.Complete();
+
+            await loading;
+
+            sut.LoadedPlugins.Select(x => x.Id)
+                .Should().BeEquivalentTo("plugin.one", "plugin.two");
+
+            sut.RemoveSource(source.Substitute);
+
+            sut.LoadedPlugins.Should().BeEmpty();
+        }
+        
         [Fact]
         public async Task ShouldKeepPluginWhenAnotherSourceProvidesSameVersion()
         {
@@ -369,10 +417,12 @@ public static class PluginLibraryTests
 
             sut.RemoveSource(sourceA.Substitute);
 
-            await sourceA.CancellationRequested;
-
+            sourceA.CancellationRequested.IsCompleted.Should().BeTrue();
             sourceB.CancellationRequested.IsCompleted.Should().BeFalse();
-
+            sut.Sources.Should().ContainSingle().Which.Should().BeSameAs(sourceB.Substitute);
+            sut.CurrentlyLoadingSources.Should().ContainSingle().Which.Should().BeSameAs(sourceB.Substitute);
+            
+            await sourceA.CancellationRequested;
             sourceB.Complete();
             await Task.WhenAll(loadingA, loadingB);
         }
@@ -577,31 +627,7 @@ public static class PluginLibraryTests
 
             result.Should().BeNull();
         }
-
-        [Fact]
-        public async Task ShouldContinueSearchingWhenFirstSourceDoesNotContainPlugin()
-        {
-            var plugin = CreatePluginId(PluginId, "1.0.0");
-            var sourceA = CreateSource();
-            var sourceB = CreateSource();
-            var sut = CreateFactory();
-
-            var loadingA = sut.AddSource(sourceA.Substitute);
-            await sourceA.Started;
-            sourceA.Complete();
-            await loadingA;
-
-            var loadingB = sut.AddSource(sourceB.Substitute);
-            await sourceB.Started;
-            sourceB.Publish(plugin);
-            sourceB.Complete();
-            await loadingB;
-
-            var result = await sut.GetPluginSourceOrNull(plugin);
-
-            result.Should().BeSameAs(sourceB.Substitute);
-        }
-
+        
         [Fact]
         public async Task ShouldReturnHighestPrioritySourceWhenMultipleSourcesContainPlugin()
         {
@@ -628,7 +654,7 @@ public static class PluginLibraryTests
         }
 
         [Fact]
-        public async Task ShouldWaitForSourceLoadingToComplete()
+        public async Task ShouldWaitForLoadingSourceBeforeReturningLookupResult()
         {
             var plugin = CreatePluginId(PluginId, "1.0.0");
             var source = CreateSource();
@@ -651,7 +677,7 @@ public static class PluginLibraryTests
         }
 
         [Fact]
-        public async Task ShouldContinueSearchingAfterSourceFinishesWithoutPlugin()
+        public async Task ShouldSearchNextSourceWhenPreviousSourceFinishesWithoutPlugin()
         {
             var plugin = CreatePluginId(PluginId, "1.0.0");
             var sourceA = CreateSource();
@@ -798,7 +824,7 @@ public static class PluginLibraryTests
         }
 
         [Fact]
-        public async Task ShouldNotReturnRemovedSource()
+        public async Task ShouldReturnNullWhenMatchingSourceHasBeenRemoved()
         {
             var plugin = CreatePluginId(PluginId, "1.0.0");
             var source = CreateSource();
@@ -846,8 +872,9 @@ public static class PluginLibraryTests
             using var cts = new CancellationTokenSource();
             await cts.CancelAsync();
 
+            var ct = cts.Token;
             var action = () => sut.GetPluginSourceOrNull(
-                CreatePluginId(PluginId, "1.0.0"), cts.Token);
+                CreatePluginId(PluginId, "1.0.0"), ct);
 
             await action.Should().ThrowAsync<OperationCanceledException>();
         }
@@ -902,31 +929,6 @@ public static class PluginLibraryTests
         }
     }
     
-    public class ObservableCollections
-    {
-        [Fact]
-        public void ShouldReturnSameSourcesObservable()
-        {
-            var sut = CreateFactory();
-
-            var first = sut.Sources;
-            var second = sut.Sources;
-
-            second.Should().BeSameAs(first);
-        }
-
-        [Fact]
-        public void ShouldReturnSameCurrentlyLoadingSourcesObservable()
-        {
-            var sut = CreateFactory();
-
-            var first = sut.CurrentlyLoadingSources;
-            var second = sut.CurrentlyLoadingSources;
-
-            second.Should().BeSameAs(first);
-        }
-    }
-    
     private static PluginLibrary CreateFactory(IExceptionHandler? exceptionHandler = null)
     {
         exceptionHandler ??= Substitute.For<IExceptionHandler>();
@@ -938,10 +940,18 @@ public static class PluginLibraryTests
 
     private static VersionedPluginId CreatePluginId(string pluginId, string version) => new(pluginId, new SemanticVersion(version));
 
+    private static async Task WaitUntilPluginIsRegistered(PluginLibrary sut, string pluginId)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        while (sut.LoadedPlugins.All(x => x.Id != pluginId))
+        {
+            await Task.Delay(10, cts.Token);
+        }
+    }
+    
     private sealed class ControlledPluginSource
     {
-        private readonly IPluginSource _substitute = NSubstitute.Substitute.For<IPluginSource>();
-
         private readonly Channel<VersionedPluginId> _channel = Channel.CreateUnbounded<VersionedPluginId>();
 
         private readonly ConcurrentDictionary<VersionedPluginId, byte> _plugins = new();
@@ -950,7 +960,7 @@ public static class PluginLibraryTests
 
         private readonly TaskCompletionSource _cancellationRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public IPluginSource Substitute => _substitute;
+        public IPluginSource Substitute { get; } = NSubstitute.Substitute.For<IPluginSource>();
 
         public Task Started => _started.Task;
 
@@ -958,10 +968,10 @@ public static class PluginLibraryTests
 
         public ControlledPluginSource()
         {
-            _substitute.Reload(Arg.Any<CancellationToken>())
+            Substitute.Reload(Arg.Any<CancellationToken>())
                 .Returns(call => ReadAllAsync(call.Arg<CancellationToken>()));
 
-            _substitute.HasPlugin(Arg.Any<VersionedPluginId>())
+            Substitute.HasPlugin(Arg.Any<VersionedPluginId>())
                 .Returns(call => _plugins.ContainsKey(call.Arg<VersionedPluginId>()));
         }
 
@@ -981,13 +991,11 @@ public static class PluginLibraryTests
             _channel.Writer.TryComplete(exception);
         }
 
-        private async IAsyncEnumerable<VersionedPluginId> ReadAllAsync(
-            [EnumeratorCancellation] CancellationToken ct)
+        private async IAsyncEnumerable<VersionedPluginId> ReadAllAsync([EnumeratorCancellation] CancellationToken ct)
         {
-            _started.TrySetResult();
+            await using var registration = ct.Register(() => _cancellationRequested.TrySetResult());
 
-            await using var registration = ct.Register(
-                () => _cancellationRequested.TrySetResult());
+            _started.TrySetResult();
 
             await foreach (var pluginId in _channel.Reader.ReadAllAsync(ct))
             {

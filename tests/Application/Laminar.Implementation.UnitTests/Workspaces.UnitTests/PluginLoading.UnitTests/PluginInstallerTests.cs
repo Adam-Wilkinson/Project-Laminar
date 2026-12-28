@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using Laminar.Contracts.Base;
 using Laminar.Contracts.Storage.IO;
@@ -34,7 +35,7 @@ public static class PluginInstallerTests
         }
 
         [Fact]
-        public async Task ShouldThrowWhenCancellationIsRequestedAfterOpeningManifest()
+        public async Task ShouldThrowWhenCancellationIsRequestedBeforeManifestParsing()
         {
             var pluginPath = CreatePluginPath();
             var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
@@ -42,16 +43,17 @@ public static class PluginInstallerTests
             using var cancellation = new CancellationTokenSource();
             await cancellation.CancelAsync();
 
+            var cancellationToken = cancellation.Token;
             var action = () => CallInstallFromFolder(
                 sut,
                 pluginPath: pluginPath,
-                cancellationToken: cancellation.Token);
+                cancellationToken: cancellationToken);
 
             await action.Should().ThrowAsync<OperationCanceledException>();
         }
 
         [Fact]
-        public async Task ShouldReturnInstallationWithCorrectPluginId()
+        public async Task ShouldReturnInstallationWithRequestedPluginId()
         {
             var pluginPath = CreatePluginPath();
             var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
@@ -61,93 +63,90 @@ public static class PluginInstallerTests
             var result = await CallInstallFromFolder(sut, pluginPath: pluginPath);
 
             result.HasError.Should().BeFalse();
-            result.Result.PluginId.Should().Be(TestPluginId);
-
-            await result.Result.DisposeAsync();
+            await using var installation = result.Result;
+            installation.PluginId.Should().Be(TestPluginId);
         }
 
         [Fact]
-        public async Task ShouldRegisterPluginImplementations()
+        public async Task ShouldRegisterDiscoveredPluginImplementations()
         {
-            ValidPlugin.RegistrationCount = 0;
-
+            var testId = PluginInstanceRegistry.GetTestId();
             var pluginPath = CreatePluginPath();
             var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
             var scanner = CreateScanner(typeof(ValidPlugin));
             var sut = CreateFactory(fileSystem: fileSystem, assemblyTypeScanner: scanner);
+            await using var host = CreateHost();
+            var context = CreateContext(host);
 
-            var result = await CallInstallFromFolder(sut, pluginPath: pluginPath);
+            var result = await CallInstallFromFolder(sut, pluginPath: pluginPath, context: context);
 
+            await using var installation = result.Result;
             result.HasError.Should().BeFalse();
-            ValidPlugin.RegistrationCount.Should().Be(1);
-
-            await result.Result.DisposeAsync();
+            PluginInstanceRegistry.Get<ValidPlugin>(testId)?.Host.Should().Be(host);
         }
-
+        
         [Fact]
-        public async Task ShouldIgnoreTypesThatDoNotImplementIPlugin()
+        public async Task ShouldRegisterAllDiscoveredPluginImplementations()
+        {
+            var testId = PluginInstanceRegistry.GetTestId();
+
+            var pluginPath = CreatePluginPath();
+            var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
+            var scanner = CreateScanner( typeof(MultipleValidPluginA), typeof(MultipleValidPluginB));
+            var sut = CreateFactory(fileSystem: fileSystem, assemblyTypeScanner: scanner);
+            await using var host = CreateHost();
+            var context = CreateContext(host);
+
+            var result = await CallInstallFromFolder(sut, pluginPath: pluginPath, context: context);
+
+            await using var _ = result.Result;
+            result.HasError.Should().BeFalse();
+            PluginInstanceRegistry.Get<MultipleValidPluginA>(testId)?.Host.Should().Be(host);
+            PluginInstanceRegistry.Get<MultipleValidPluginB>(testId)?.Host.Should().Be(host);
+        }
+        
+        [Fact]
+        public async Task ShouldRegisterValidPluginsAndIgnoreInvalidTypes()
+        {
+            var testId = PluginInstanceRegistry.GetTestId();
+
+            var pluginPath = CreatePluginPath();
+            var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
+            var scanner = CreateScanner( typeof(ValidPlugin), typeof(string), typeof(AbstractPlugin), typeof(PluginWithoutParameterlessConstructor));
+            var sut = CreateFactory(fileSystem: fileSystem, assemblyTypeScanner: scanner);
+            await using var host = CreateHost();
+            var context = CreateContext(host);
+            
+            var result = await CallInstallFromFolder(sut, pluginPath: pluginPath, context: context);
+
+            await using var _ = result.Result;
+            result.HasError.Should().BeFalse();
+            PluginInstanceRegistry.Get<ValidPlugin>(testId)?.Host.Should().Be(host);
+        }
+        
+        [Theory]
+        [InlineData(typeof(string))]
+        [InlineData(typeof(AbstractPlugin))]
+        [InlineData(typeof(PluginWithoutParameterlessConstructor))]
+        [InlineData(typeof(GenericPlugin<>))]
+        public async Task ShouldIgnoreTypesThatCannotBeInstantiatedAsPlugins(Type type)
         {
             var pluginPath = CreatePluginPath();
             var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
-            var scanner = CreateScanner(typeof(string));
-            var sut = CreateFactory(fileSystem: fileSystem, assemblyTypeScanner: scanner);
+            var scanner = CreateScanner(type);
             var host = CreateHost();
+            var sut = CreateFactory(
+                fileSystem: fileSystem,
+                assemblyTypeScanner: scanner);
 
-            var result = await CallInstallFromFolder(sut, CreateContext(host), pluginPath);
+            var result = await CallInstallFromFolder(
+                sut,
+                CreateContext(host),
+                pluginPath);
 
             result.HasError.Should().BeTrue();
-            result.Exception.Should().BeOfType<InvalidOperationException>();
-
-            await host.Received(1).DisposeAsync();
-        }
-
-        [Fact]
-        public async Task ShouldIgnoreAbstractPluginTypes()
-        {
-            var pluginPath = CreatePluginPath();
-            var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
-            var scanner = CreateScanner(typeof(AbstractPlugin));
-            var sut = CreateFactory(fileSystem: fileSystem, assemblyTypeScanner: scanner);
-            var host = CreateHost();
-
-            var result = await CallInstallFromFolder(sut, CreateContext(host), pluginPath);
-
-            result.HasError.Should().BeTrue();
-            result.Exception.Should().BeOfType<InvalidOperationException>();
-
-            await host.Received(1).DisposeAsync();
-        }
-
-        [Fact]
-        public async Task ShouldIgnorePluginTypesWithoutPublicParameterlessConstructor()
-        {
-            var pluginPath = CreatePluginPath();
-            var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
-            var scanner = CreateScanner(typeof(PluginWithoutParameterlessConstructor));
-            var sut = CreateFactory(fileSystem: fileSystem, assemblyTypeScanner: scanner);
-            var host = CreateHost();
-
-            var result = await CallInstallFromFolder(sut, CreateContext(host), pluginPath);
-
-            result.HasError.Should().BeTrue();
-            result.Exception.Should().BeOfType<InvalidOperationException>();
-
-            await host.Received(1).DisposeAsync();
-        }
-
-        [Fact]
-        public async Task ShouldIgnoreOpenGenericPluginTypes()
-        {
-            var pluginPath = CreatePluginPath();
-            var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
-            var scanner = CreateScanner(typeof(GenericPlugin<>));
-            var sut = CreateFactory(fileSystem: fileSystem, assemblyTypeScanner: scanner);
-            var host = CreateHost();
-
-            var result = await CallInstallFromFolder(sut, CreateContext(host), pluginPath);
-
-            result.HasError.Should().BeTrue();
-            result.Exception.Should().BeOfType<InvalidOperationException>();
+            result.Exception.Should().BeOfType<InvalidOperationException>()
+                .Which.Message.Should().Contain("has no implementation");
 
             await host.Received(1).DisposeAsync();
         }
@@ -205,7 +204,7 @@ public static class PluginInstallerTests
         }
 
         [Fact]
-        public async Task ShouldReturnErrorWhenNoImplementationsAreFound()
+        public async Task ShouldReturnErrorWhenAssemblyContainsNoValidPluginImplementations()
         {
             var pluginPath = CreatePluginPath();
             var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
@@ -231,14 +230,13 @@ public static class PluginInstallerTests
 
             var result = await CallInstallFromFolder(sut, CreateContext(host), pluginPath);
 
+            await using var _ = result.Result;
             result.HasError.Should().BeFalse();
             await host.DidNotReceive().DisposeAsync();
-
-            await result.Result.DisposeAsync();
         }
 
         [Fact]
-        public async Task ShouldPropagateUnexpectedAssemblyScanningException()
+        public async Task ShouldDisposeInstallationAndPropagateUnexpectedAssemblyScanningException()
         {
             var pluginPath = CreatePluginPath();
             var fileSystem = CreateFileSystem(pluginPath, CreateManifest());
@@ -252,8 +250,20 @@ public static class PluginInstallerTests
             var action = () => CallInstallFromFolder(sut, CreateContext(host), pluginPath);
             
             await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("Scanner failed");
+            await host.Received().DisposeAsync();
+        }
+        
+        [Fact]
+        public async Task ShouldPropagateManifestParsingException()
+        {
+            var pluginPath = CreatePluginPath();
+            var malformedManifest = new MemoryStream( [.. "{ invalid json }"u8]);
+            var fileSystem = CreateFileSystem(pluginPath, malformedManifest);
+            var sut = CreateFactory(fileSystem: fileSystem);
 
-            await host.DidNotReceive().DisposeAsync();
+            var action = () => CallInstallFromFolder(sut, pluginPath: pluginPath);
+
+            await action.Should().ThrowAsync<Exception>();
         }
     }
     
@@ -349,13 +359,37 @@ public static class PluginInstallerTests
         return scanner;
     }
     
-    private class ValidPlugin : IPlugin
+    private class ValidPlugin : ValidPluginBase
     {
-        public static int RegistrationCount { get; set; }
+        public ValidPlugin()
+        {
+            PluginInstanceRegistry.Register(this);
+        }
+    }
 
+    private class MultipleValidPluginA : ValidPluginBase
+    {
+        public MultipleValidPluginA()
+        {
+            PluginInstanceRegistry.Register(this);
+        }
+    }
+
+    private class MultipleValidPluginB : ValidPluginBase
+    {
+        public MultipleValidPluginB()
+        {
+            PluginInstanceRegistry.Register(this);
+        }
+    }
+
+    private class ValidPluginBase : IPlugin
+    {
+        public IPluginHost? Host { get; private set; }
+        
         public void Register(IPluginHost host)
         {
-            RegistrationCount++;
+            Host = host;
         }
     }
 
@@ -366,6 +400,7 @@ public static class PluginInstallerTests
 
     private class PluginWithoutParameterlessConstructor : IPlugin
     {
+        // ReSharper disable once UnusedParameter.Local
         public PluginWithoutParameterlessConstructor(string name)
         {
         }
@@ -375,6 +410,7 @@ public static class PluginInstallerTests
         }
     }
 
+    // ReSharper disable once UnusedTypeParameter
     private class GenericPlugin<T> : IPlugin
     {
         public void Register(IPluginHost host)
@@ -399,6 +435,45 @@ public static class PluginInstallerTests
         public void Register(IPluginHost host)
         {
             throw new InvalidOperationException("Registration failed");
+        }
+    }
+    
+    private static class PluginInstanceRegistry
+    {
+        private static readonly AsyncLocal<TestIdScope?> CurrentScope = new();
+
+        private static readonly ConcurrentDictionary<(TestIdScope, Type), object> Instances = new();
+
+        public static TestIdScope GetTestId()
+        {
+            var previousScope = CurrentScope.Value;
+            var scope = new TestIdScope(previousScope);
+
+            CurrentScope.Value = scope;
+
+            return scope;
+        }
+
+        public static void Register<T>(T instance) where T : class
+        {
+            if (CurrentScope.Value is { } scope)
+            {
+                Instances[(scope, typeof(T))] = instance;
+            }
+        }
+
+        public static T? Get<T>(TestIdScope testId) where T : class 
+            => Instances.TryGetValue((testId, typeof(T)), out var instance) ? (T)instance : null;
+
+        public sealed class TestIdScope(TestIdScope? previousScope) : IDisposable
+        {
+            public void Dispose()
+            {
+                foreach (var key in Instances.Keys.Where(x => ReferenceEquals(x.Item1, this)))
+                    Instances.TryRemove(key, out _);
+
+                CurrentScope.Value = previousScope;
+            }
         }
     }
 }

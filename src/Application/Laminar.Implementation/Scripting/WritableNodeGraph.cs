@@ -42,14 +42,14 @@ internal class WritableNodeGraph : IWritableNodeGraph
         _persistentNodes = persistentDictionary[NodeCollectionKey].GetOrCreateCollection<IPersistentDictionary>();
         foreach (var (key, dataPoint) in _persistentNodes)
         {
-            AddNode(workspace.NodeManager.CreateNode(dataPoint.GetOrCreateCollection<IPersistentDictionary>()), key);
+            TryAddNode(workspace.NodeManager.CreateNode(dataPoint.GetOrCreateCollection<IPersistentDictionary>()), key);
         }
 
         if (nodes is not null)
         {
             foreach (var node in nodes)
             {
-                AddNode(node);
+                TryAddNode(node);
             }   
         }
 
@@ -122,9 +122,14 @@ internal class WritableNodeGraph : IWritableNodeGraph
     
     public IEncodableData PersistentData { get; }
     
-    public void AddNode(INodeContainer nodeContainer, string? dictionaryKey = null)
+    public string? TryAddNode(INodeContainer nodeContainer, string? dictionaryKey = null)
     {
-        if (_nodes.Contains(nodeContainer)) return;
+        if (_nodesInformation.TryGetValue(nodeContainer, out var nodeInformation))
+        {
+            return dictionaryKey is null || dictionaryKey == nodeInformation.DictionaryKey
+                ? nodeInformation.DictionaryKey
+                : null;
+        }
         
         var rowsChangedSubscription = nodeContainer.Rows.SubscribeForEach(
             addedRow =>
@@ -152,6 +157,7 @@ internal class WritableNodeGraph : IWritableNodeGraph
         _persistentNodes[dictionaryKey].GetOrCreateCollection(nodeContainer.PersistentData);
         
         Changed?.Invoke(this, EventArgs.Empty);
+        return dictionaryKey;
     }
 
     public bool DeleteNode(INodeContainer nodeContainer)
