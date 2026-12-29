@@ -1,12 +1,11 @@
 ﻿using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.Notification;
-using Laminar.PluginFramework.NodeSystem;
+using Laminar.Contracts.Workspaces;
 
 namespace Laminar.Contracts.Scripting.NodeWrapping;
 
 public interface INodeFactory
 {
-    IWrappedNode FromPersistentData(IPersistentDictionary persistentDictionary);
+    public INodeContainer FromPersistentData(IPersistentDictionary persistentDictionary, IWorkspace host);
 
-    IWrappedNode FromNodeInfo(ILoadedNodeInfo nodeInfo);
+    public INodeContainer FromDescriptor(NodeDescriptor nodeInfo, IWorkspace host);
 }

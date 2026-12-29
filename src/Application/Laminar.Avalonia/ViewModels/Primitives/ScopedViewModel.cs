@@ -1,0 +1,28 @@
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Laminar.Avalonia.ViewModels.Primitives;
+
+public class ScopedViewModel<T> : IDisposable where T : ViewModelBase
+{
+    private readonly IServiceScope _scope;
+
+    public T ViewModel { get; }
+
+    public ScopedViewModel(IServiceProvider provider, Func<IServiceProvider, T> viewModelFactory)
+    {
+        _scope = provider.CreateScope();
+        ViewModel = viewModelFactory(_scope.ServiceProvider);
+    }
+    
+    public ScopedViewModel(IServiceProvider provider, params object[] constructorArgs) :
+        this(provider, serviceProvider => ActivatorUtilities.CreateInstance<T>(serviceProvider, constructorArgs))
+    {
+    }
+    
+    public void Dispose()
+    {
+        _scope.Dispose();
+        (ViewModel as IDisposable)?.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

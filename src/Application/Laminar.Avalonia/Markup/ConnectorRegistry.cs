@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Laminar.Avalonia.ViewModels.Contracts;
 using Laminar.Avalonia.ViewModels.Services;
 using Laminar.PluginFramework.NodeSystem.Connectors;
 
@@ -136,7 +137,7 @@ public sealed class ConnectorRegistry : Interactive, IDisposable
             _element = element;
             
             _subscription = element.GetResourceObservable(Key)
-                .Subscribe(new Domain.Notification.Value.AnonymousObserver<object?>(ConnectorRegistryChanged));
+                .Subscribe(new Domain.Observables.Value.AnonymousObserver<object?>(ConnectorRegistryChanged));
             
             _element.DetachedFromVisualTree += OnDetachedFromElementTree;
             _element.PointerPressed += ElementOnPointerPressed; 

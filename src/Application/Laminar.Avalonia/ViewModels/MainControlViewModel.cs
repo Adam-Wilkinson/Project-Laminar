@@ -1,31 +1,54 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Laminar.Avalonia.ViewModels.Contracts;
+using Laminar.Avalonia.ViewModels.Primitives;
 using Laminar.Avalonia.ViewModels.Services;
+using Laminar.Contracts.Base;
 using Laminar.Contracts.Scripting;
-using Laminar.Contracts.Scripting.NodeWrapping;
 using Laminar.Contracts.Storage.FileExplorer;
+using Laminar.Contracts.Workspaces;
+using Laminar.Contracts.Workspaces.PluginLoading;
 using Laminar.Domain;
 
 namespace Laminar.Avalonia.ViewModels;
 
-public partial class MainControlViewModel : ViewModelBase, IOpenFileService, IDisposable
+public partial class MainControlViewModel : ViewModelBase, IOpenFileService
 {
     private readonly ScopedViewModel<FileNavigatorViewModel> _scopedFileNavigator;
+    private readonly FocusedWorkspaceManager _focusedWorkspaceManager;
+    private readonly IWorkspaceManager _workspaceManager; 
     
     public MainControlViewModel(
         IServiceProvider serviceProvider,
-        ILoadedNodeManager loadedNodeManager,
-        INodeFactory nodeFactory,
+        IWorkspaceManager workspaceManager,
+        FocusedWorkspaceManager focusedWorkspaceManager,
         FileViewModel centralFileEditor)
     {
-        _scopedFileNavigator = new ScopedViewModel<FileNavigatorViewModel>(serviceProvider, this);
-        CentralFileEditor = centralFileEditor;
+        _workspaceManager = workspaceManager;
+        _scopedFileNavigator = RegisterSubscription(new ScopedViewModel<FileNavigatorViewModel>(serviceProvider, this));
+        CentralFileEditor = RegisterSubscription(centralFileEditor);
+        _focusedWorkspaceManager = focusedWorkspaceManager;
+        
         CentralFileEditor.PropertyChanged += CentralFileEditorOnPropertyChanged;
+        _focusedWorkspaceManager.FocusedWorkspaceChanged += OnFocusedWorkspaceChanged;
+        _workspaceManager.PluginChanged += OnPluginChanged;
+        
         OnExpandedSidebarWidthChanged(ExpandedSidebarWidth);
-        LoadedNodes = loadedNodeManager.LoadedNodes.RecursiveMap(nodeInfo => nodeFactory.FromNodeInfo(nodeInfo));
     }
 
-    public IReadOnlyItemCategory<object> LoadedNodes { get; }
+    private void RefreshLoadedNodes()
+    {
+        if (_focusedWorkspaceManager.FocusedWorkspace?.NodeManager is not { } nodeManager)
+        {
+            LoadedNodes = null;
+            return;
+        }
+        
+        LoadedNodes = nodeManager.LoadedNodes.RecursiveMap(nodeManager.CreateNode);
+    }
+
+    [ObservableProperty]
+    public partial IReadOnlyItemCategory<object>? LoadedNodes { get; private set; }
 
     [Persistent, ObservableProperty] 
     public partial double NodePickerHeight { get; set; } = 250;
@@ -58,11 +81,11 @@ public partial class MainControlViewModel : ViewModelBase, IOpenFileService, IDi
         if (SidebarExpanded) ExpandedSidebarWidth = value;
     }
 
-    public void Dispose()
+    protected override void OnDisposed()
     {
-        _scopedFileNavigator.Dispose();
-        CentralFileEditor.Dispose();
-        GC.SuppressFinalize(this);
+        CentralFileEditor.PropertyChanged -= CentralFileEditorOnPropertyChanged;
+        _workspaceManager.PluginChanged -= OnPluginChanged;
+        _focusedWorkspaceManager.FocusedWorkspaceChanged -= OnFocusedWorkspaceChanged;
     }
 
     public Task RequestOpenFile(IFileSystemFile newFile)
@@ -85,4 +108,8 @@ public partial class MainControlViewModel : ViewModelBase, IOpenFileService, IDi
             OpenFilesChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    private void OnFocusedWorkspaceChanged(object? sender, EventArgs e) => RefreshLoadedNodes();
+
+    private void OnPluginChanged(object? sender, PluginChangedEventArgs e) => RefreshLoadedNodes();
 }

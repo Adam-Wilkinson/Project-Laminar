@@ -1,0 +1,46 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Laminar.Avalonia.Controls">
+    <Design.PreviewWith>
+        <StackPanel Spacing="5" Margin="4">
+            <ToggleButton Theme="{StaticResource Themes.ExpandCollapseToggleButton}" Width="500" VerticalContentAlignment="Center">Expand section</ToggleButton>
+            <ToggleButton Theme="{StaticResource Themes.ExpandCollapseToggleButton}" Width="500" VerticalContentAlignment="Center" Classes="HideChevronHighlight">I don't highlight the chevron</ToggleButton>
+        </StackPanel>
+    </Design.PreviewWith>
+    
+    <ControlTheme TargetType="ToggleButton" x:Key="Themes.ExpandCollapseToggleButton">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Name="RootGrid" ColumnDefinitions="30,*" Background="{TemplateBinding Background}">
+                    <Border Grid.Column="0" Name="PART_ChevronBorder"
+                          UseLayoutRounding="False"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Height="30"
+                          Width="30">
+                        <Viewbox Width="20" Height="20">
+                            <c:ExpandCollapseChevron VerticalAlignment="Center" HorizontalAlignment="Center" Height="30" IsExpanded="{TemplateBinding IsChecked}"/>
+                        </Viewbox>
+                    </Border>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                    Content="{TemplateBinding Content}"
+                                    Margin="{TemplateBinding Padding}"
+                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                    TextWrapping="Wrap"
+                                    Grid.Column="1" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        
+        <Style Selector="^:pointerover /template/ Border#PART_ChevronBorder">
+            <Setter Property="Background" Value="{DynamicResource UiLayer}"/>
+        </Style>
+        
+        <Style Selector="^.HideChevronHighlight:pointerover /template/ Border#PART_ChevronBorder">
+            <Setter Property="Background" Value="{x:Null}"/>
+        </Style>
+        
+    </ControlTheme>
+</ResourceDictionary>

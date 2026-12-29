@@ -1,5 +1,6 @@
 using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Contracts.Storage.FileExplorer;
+using Laminar.Domain.Exceptions;
 
 namespace Laminar.Implementation.Storage.FileExplorer.UserActions;
 
@@ -7,8 +8,7 @@ internal readonly struct AddStorageItemAction(
     string newItemName, 
     IFileSystemFolder parent, 
     int indexInParent,
-    FileSystemItemType itemType,
-    FileBrowserActionDependencies dependencies) 
+    FileSystemItemType itemType) 
     : IUserAction
 {
     public string ItemNameAndExtension { get; } = newItemName + itemType.Extension;
@@ -17,14 +17,17 @@ internal readonly struct AddStorageItemAction(
     
     public int IndexInParent => indexInParent;
     
-    public bool CanExecute => true;
-        
-    public Task<IUserActionResult> Execute()
+    public Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
+        if (context.TryGetRegisteredDependency<FileBrowserActionDependencies>() is not { } dependencies)
+        {
+            return Task.FromResult(IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(FileBrowserActionDependencies), this)));
+        }
+        
         IFileSystemItem newItem = itemType.IsFolder
             ? dependencies.CommandService.AddFolder(Parent, indexInParent, ItemNameAndExtension)
             : dependencies.CommandService.AddFile(Parent, indexInParent, ItemNameAndExtension);
         
-        return Task.FromResult(IUserActionResult.Success(newItem, new DeleteStorageItemAction(newItem, dependencies)));
+        return Task.FromResult(IUserActionExecutionOutcome.Success(newItem, new MoveToRecyclingBinAction(newItem)));
     }
 }

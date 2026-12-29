@@ -5,12 +5,14 @@ namespace Laminar.Implementation.UnitTests.Base.UnitTests.ActionSystem.UnitTests
 
 public class UserActionChainSimplifierTests
 {
+    private static IActionContext _sharedContext = Substitute.For<IActionContext>();
+    
     [Fact]
     public void ShouldReturnFalseWhenChainIsEmpty()
     {
         var chain = new List<IUserAction>();
         var sut = new UserActionChainSimplifier();
-        var result = sut.Simplify(chain, []);
+        var result = sut.Simplify(chain, [], _sharedContext);
         result.Should().BeFalse();
     }
 
@@ -27,7 +29,7 @@ public class UserActionChainSimplifierTests
         };
 
         var sut = new UserActionChainSimplifier();
-        sut.Simplify(chain, []);
+        sut.Simplify(chain, [], _sharedContext);
         
         chain.Should().Equal(action1, action2, action3);
     }
@@ -44,7 +46,7 @@ public class UserActionChainSimplifierTests
         };
 
         var sut = new UserActionChainSimplifier();
-        sut.Simplify(chain, []);
+        sut.Simplify(chain, [], _sharedContext);
 
         chain.Should().Equal(action1, action2, action3);
     }
@@ -60,7 +62,7 @@ public class UserActionChainSimplifierTests
 
         var sut = new UserActionChainSimplifier();
 
-        var result = sut.Simplify(chain, []);
+        var result = sut.Simplify(chain, [], _sharedContext);
 
         result.Should().BeTrue();
     }
@@ -71,7 +73,7 @@ public class UserActionChainSimplifierTests
         var action1 = Substitute.For<IUserAction>();
         var action2 = Substitute.For<IUserAction>();
         var simplifier = Substitute.For<IUserActionSimplifier>();
-        simplifier.Simplify(action1, action2).Returns(new OverridesAction());
+        simplifier.Simplify(action1, action2, _sharedContext).Returns(new OverridesAction());
 
         var chain = new List<IUserAction>
         {
@@ -79,7 +81,7 @@ public class UserActionChainSimplifierTests
             action2
         };
         var sut = new UserActionChainSimplifier();
-        var result = sut.Simplify(chain, [simplifier]);
+        var result = sut.Simplify(chain, [simplifier], _sharedContext);
 
         result.Should().BeTrue();
         chain.Should().Equal(action2);
@@ -91,7 +93,7 @@ public class UserActionChainSimplifierTests
         var action1 = Substitute.For<IUserAction>();
         var action2 = Substitute.For<IUserAction>();
         var simplifier = Substitute.For<IUserActionSimplifier>();
-        simplifier.Simplify(action1, action2).Returns(new ReversesAction());
+        simplifier.Simplify(action1, action2, _sharedContext).Returns(new ReversesAction());
 
         var chain = new List<IUserAction>
         {
@@ -99,7 +101,7 @@ public class UserActionChainSimplifierTests
             action2
         };
         var sut = new UserActionChainSimplifier();
-        var result = sut.Simplify(chain, [simplifier]);
+        var result = sut.Simplify(chain, [simplifier], _sharedContext);
 
         result.Should().BeTrue();
         chain.Should().BeEmpty();
@@ -113,7 +115,7 @@ public class UserActionChainSimplifierTests
         var replacement = Substitute.For<IUserAction>();
         var simplifier = Substitute.For<IUserActionSimplifier>();
 
-        simplifier.Simplify(action1, action2).Returns(new NewEffectiveAction(replacement));
+        simplifier.Simplify(action1, action2, _sharedContext).Returns(new NewEffectiveAction(replacement));
         var chain = new List<IUserAction>
         {
             action1,
@@ -121,7 +123,7 @@ public class UserActionChainSimplifierTests
         };
         var sut = new UserActionChainSimplifier();
 
-        var result = sut.Simplify(chain, [simplifier]);
+        var result = sut.Simplify(chain, [simplifier], _sharedContext);
 
         result.Should().BeTrue();
         chain.Should().Equal(replacement);
@@ -135,7 +137,7 @@ public class UserActionChainSimplifierTests
         var simplifier1 = Substitute.For<IUserActionSimplifier>();
         var simplifier2 = Substitute.For<IUserActionSimplifier>();
 
-        simplifier1.Simplify(action1, action2).Returns(new OverridesAction());
+        simplifier1.Simplify(action1, action2, _sharedContext).Returns(new OverridesAction());
 
         var chain = new List<IUserAction>
         {
@@ -143,9 +145,9 @@ public class UserActionChainSimplifierTests
             action2
         };
         var sut = new UserActionChainSimplifier();
-        sut.Simplify(chain, [simplifier1, simplifier2]);
+        sut.Simplify(chain, [simplifier1, simplifier2], _sharedContext);
 
-        simplifier2.DidNotReceive().Simplify(Arg.Any<IUserAction>(), Arg.Any<IUserAction>());
+        simplifier2.DidNotReceive().Simplify(Arg.Any<IUserAction>(), Arg.Any<IUserAction>(), _sharedContext);
     }
 
     [Fact]
@@ -154,7 +156,7 @@ public class UserActionChainSimplifierTests
         var action1 = Substitute.For<IUserAction>();
         var action2 = Substitute.For<IUserAction>();
         var simplifier = Substitute.For<IUserActionSimplifier>();
-        simplifier.Simplify(action1, action2).Returns(IUserActionSimplification.None());
+        simplifier.Simplify(action1, action2, _sharedContext).Returns(IUserActionSimplification.None());
 
         var chain = new List<IUserAction>
         {
@@ -162,7 +164,7 @@ public class UserActionChainSimplifierTests
             action2
         };
         var sut = new UserActionChainSimplifier();
-        var result = sut.Simplify(chain, [simplifier]);
+        var result = sut.Simplify(chain, [simplifier], _sharedContext);
 
         result.Should().BeFalse();
     }
@@ -176,9 +178,9 @@ public class UserActionChainSimplifierTests
         var merged = Substitute.For<IUserAction>();
         var simplifier = Substitute.For<IUserActionSimplifier>();
 
-        simplifier.Simplify(action1, action2).Returns(new NewEffectiveAction(merged));
+        simplifier.Simplify(action1, action2, _sharedContext).Returns(new NewEffectiveAction(merged));
 
-        simplifier.Simplify(merged, action3).Returns(new ReversesAction());
+        simplifier.Simplify(merged, action3, _sharedContext).Returns(new ReversesAction());
 
         var chain = new List<IUserAction>
         {
@@ -189,7 +191,7 @@ public class UserActionChainSimplifierTests
 
         var sut = new UserActionChainSimplifier();
 
-        var result = sut.Simplify(chain, [simplifier]);
+        var result = sut.Simplify(chain, [simplifier], _sharedContext);
 
         result.Should().BeTrue();
         chain.Should().BeEmpty();

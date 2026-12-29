@@ -6,13 +6,15 @@
              xmlns:dvm="using:Laminar.Avalonia.ViewModels.Design"
              xmlns:toolSystem="clr-namespace:Laminar.Avalonia.ToolSystem"
              xmlns:c="using:Laminar.Avalonia.Controls"
-             xmlns:shapes="using:Laminar.Avalonia.Shapes"
              xmlns:s="using:Laminar.Avalonia.Settings"
+             xmlns:lang="using:Laminar.Avalonia.Translations"
+             xmlns:e="using:Echoes"
+             xmlns:pluginLoading="clr-namespace:Laminar.Contracts.Workspaces.PluginLoading;assembly=Laminar.Contracts"
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="450" d:DataContext="{x:Static dvm:DesignViewModel.Settings}"
              x:Class="Laminar.Avalonia.Views.SettingsView"	
              x:DataType="vm:SettingsViewModel"
              HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-	<TabControl MaxWidth="1500" Margin="100, 0" TabStripPlacement="Top">
+	<TabControl MaxWidth="1500" TabStripPlacement="Top">
 		<TabItem Header="Settings">
 			<DockPanel VerticalAlignment="Stretch">
 				<TextBlock DockPanel.Dock="Bottom" 
@@ -67,12 +69,12 @@
 						<Button Grid.Column="3" ToolTip.Tip="Remove" Classes="KeyBindingAction" 
 						        Command="{Binding SetGestureToNone}">
 							<PathIcon Margin="{s:UiScaled 12}" Width="{s:UiScaled 20}" Height="{s:UiScaled 20}"
-							          Data="{x:Static shapes:PathData.CrossWithCircle}"/>
+							          Data="{StaticResource Icon.CrossWithCircle}"/>
 						</Button>
 						<Button Grid.Column="4" ToolTip.Tip="Reset" Classes="KeyBindingAction"
 						        Command="{Binding ResetGesture}">
 							<PathIcon Margin="{s:UiScaled 12}" Width="{s:UiScaled 20}" Height="{s:UiScaled 20}"
-							          Data="{x:Static shapes:PathData.ResetIcon}"/>
+							          Data="{StaticResource Icon.Reset}"/>
 						</Button>
 						
 						<Grid.Styles>
@@ -88,6 +90,110 @@
 					</Grid>
 				</DataTemplate>
 			</TabItem.DataTemplates>
+		</TabItem>
+		
+		<TabItem Header="Plugins" DataContext="{Binding PluginPage}">
+			<DockPanel HorizontalAlignment="Stretch">
+				<StackPanel Name="PluginPageHeader"
+				            Margin="0,0,0,5"
+				            DockPanel.Dock="Top">
+					<Grid ColumnDefinitions="*,Auto,Auto,Auto"
+					      ColumnSpacing="6"
+					      HorizontalAlignment="Stretch">
+						<TextBox Grid.Column="0"
+						         HorizontalAlignment="Stretch" 
+						         AcceptsReturn="False" 
+						         AcceptsTab="False" 
+						         PlaceholderText="This will search"/>
+						<Button Grid.Column="1" Theme="{StaticResource ToolButton}"
+						        Width="30"
+						        DataContext="{Binding Converter={StaticResource ToolInstancer}, 
+						        ConverterParameter={StaticResource Tools.Settings.PluginTools.RefreshPlugins}}"/>
+						<Button Grid.Column="2" Theme="{StaticResource ToolButton}"
+						        Width="30"
+						        DataContext="{Binding Converter={StaticResource ToolInstancer}, 
+						        ConverterParameter={StaticResource Tools.Settings.PluginTools.SetVersion}}"/>
+						<Panel Grid.Column="3">
+							<Border Name="PluginShownHighlight"
+							        VerticalAlignment="Stretch"
+							        HorizontalAlignment="Stretch"
+							        Background="{DynamicResource UiLayer}"
+							        CornerRadius="10,10,0,0"
+							        Classes.WhenPluginsShown="{Binding $parent.((vm:PluginPageViewModel)DataContext)?.SourcesShown}">
+								<Border.Transitions>
+									<Transitions>
+										<DoubleTransition Property="Opacity" Duration="{s:Setting InterfaceSettings.AnimationDuration}"/>
+									</Transitions>
+								</Border.Transitions>
+								<Border.Styles>
+									<Style Selector="Border">
+										<Setter Property="Opacity" Value="0"/>
+									</Style>
+								
+									<Style Selector="Border.WhenPluginsShown">
+										<Setter Property="Opacity" Value="1"/>
+									</Style>
+								</Border.Styles>
+							</Border>
+							
+							<Button Theme="{StaticResource ToolButton}"
+							        Width="30"
+							        VerticalAlignment="Stretch"
+							        CornerRadius="10,10,0,0"
+							        DataContext="{Binding Converter={StaticResource ToolInstancer},
+							        ConverterParameter={StaticResource Tools.Settings.PluginTools.ShowPluginSources}}"/>
+						</Panel>
+					</Grid>
+					<LayoutTransformControl Classes="ExpandCollapseRegion"
+					                        Classes.ZeroHeight="{Binding !SourcesShown}">
+						<ItemsControl ItemsSource="{Binding PluginSources}"
+						              Background="{DynamicResource UiLayer}"
+						              Padding="5"
+						              CornerRadius="0,0,10,10">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate DataType="pluginLoading:IPluginSource">
+									<TextBlock Text="{Binding Name}" Margin="3,3"/>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</LayoutTransformControl>
+				</StackPanel>
+				<ScrollViewer Grid.IsSharedSizeScope="True">
+					<StackPanel Spacing="10">
+						<GroupBox Header="{e:Translate {x:Static lang:Strings.Installed}}">
+							<ItemsControl ItemsSource="{Binding InstalledPlugins}" 
+							              ItemTemplate="{StaticResource PluginInfoDataTemplate}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<StackPanel Spacing="4"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+							</ItemsControl>
+						</GroupBox>
+						
+						<GroupBox Header="{e:Translate {x:Static lang:Strings.Available}}" VerticalAlignment="Top">
+								<ItemsControl Name="AvailablePlugins" 
+								              ItemsSource="{Binding AvailablePlugins}"
+								              Grid.IsSharedSizeScope="True"
+								              ItemTemplate="{StaticResource PluginInfoDataTemplate}">
+									
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Spacing="4"/>
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									
+									<ItemsControl.Styles>
+										<Style Selector="ItemsControl#AvailablePlugins > ContentPresenter" x:DataType="vm:PluginInfoViewModel">
+											<Setter Property="IsVisible" Value="{Binding MinimumInstalledVersion, Converter={StaticResource NullOrEmptyConverter}}"/>
+										</Style>
+									</ItemsControl.Styles>
+									
+								</ItemsControl>
+						</GroupBox>
+					</StackPanel>
+				</ScrollViewer>
+			</DockPanel>
 		</TabItem>
 	</TabControl>
 </UserControl>

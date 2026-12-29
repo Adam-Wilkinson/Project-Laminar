@@ -24,7 +24,7 @@ public class FileSystemEventHashBucketTests
         [Fact]
         public void ShouldReturnAddedEventInfo()
         {
-            var path = MockFactory.CreatePath();
+            var path = FileSystemMockFactory.CreatePath();
             var fileSystemEvent = CreateEvent(path);
             var hasher = CreateHasher();
 
@@ -35,7 +35,7 @@ public class FileSystemEventHashBucketTests
                 return true;
             });
 
-            var item = MockFactory.CreateItem();
+            var item = FileSystemMockFactory.CreateItem();
             var repository = CreateRepository();
 
             repository.TryGetItem(path, out Arg.Any<IFileSystemItem?>()).Returns(x =>
@@ -71,7 +71,7 @@ public class FileSystemEventHashBucketTests
         [Fact]
         public void ShouldAddSingleEvent()
         {
-            var path = MockFactory.CreatePath();
+            var path = FileSystemMockFactory.CreatePath();
             var fileSystemEvent = CreateEvent(path);
             var sut = CreateBucketWithHash(path, 123);
 
@@ -87,16 +87,16 @@ public class FileSystemEventHashBucketTests
         [Fact]
         public void ShouldMarkSameHashAsClash()
         {
-            var firstPath = MockFactory.CreatePath();
-            var secondPath = MockFactory.CreatePath();
+            var firstPath = FileSystemMockFactory.CreatePath();
+            var secondPath = FileSystemMockFactory.CreatePath();
 
             var firstEvent = CreateEvent(firstPath);
             var secondEvent = CreateEvent(secondPath);
             
             var hasher = Substitute.For<IFileSystemItemHasher>();
 
-            var firstItem = MockFactory.CreateItem(firstPath);
-            var secondItem = MockFactory.CreateItem(secondPath);
+            var firstItem = FileSystemMockFactory.CreateItem(firstPath);
+            var secondItem = FileSystemMockFactory.CreateItem(secondPath);
 
             var repository = CreateRepository();
 
@@ -138,9 +138,9 @@ public class FileSystemEventHashBucketTests
         [Fact]
         public void ShouldUseOutdatedItemBeforeRepositoryItem()
         {
-            var path = MockFactory.CreatePath();
-            var outdatedItem = MockFactory.CreateItem();
-            var repositoryItem = MockFactory.CreateItem();
+            var path = FileSystemMockFactory.CreatePath();
+            var outdatedItem = FileSystemMockFactory.CreateItem();
+            var repositoryItem = FileSystemMockFactory.CreateItem();
 
             var outdated = Substitute.For<IOutdatedItemsBuffer>();
             outdated.TryGetItem(path, out Arg.Any<IFileSystemItem?>()).Returns(x =>
@@ -179,8 +179,8 @@ public class FileSystemEventHashBucketTests
         [Fact]
         public void ShouldHashFromRepositoryItem()
         {
-            var path = MockFactory.CreatePath();
-            var item = MockFactory.CreateItem();
+            var path = FileSystemMockFactory.CreatePath();
+            var item = FileSystemMockFactory.CreateItem();
             var repository = CreateRepository();
             var hasher = CreateHasher();
 
@@ -200,7 +200,7 @@ public class FileSystemEventHashBucketTests
         [Fact]
         public void ShouldHashFromFilesystemWhenRepositoryMissing()
         {
-            var path = MockFactory.CreatePath();
+            var path = FileSystemMockFactory.CreatePath();
             var repository = CreateRepository();
             var fileSystem = CreateFileSystem();
             var hasher = CreateHasher();
@@ -219,7 +219,7 @@ public class FileSystemEventHashBucketTests
         [Fact]
         public void ShouldIgnoreMissingFilesystemItem()
         {
-            var path = MockFactory.CreatePath();
+            var path = FileSystemMockFactory.CreatePath();
             var repository = CreateRepository();
             var fileSystem = CreateFileSystem();
 
@@ -250,7 +250,7 @@ public class FileSystemEventHashBucketTests
 
     private static FileSystemEventHashBucket CreateBucketWithHash(FileSystemPath path, int hash)
     {
-        var item = MockFactory.CreateItem(path);
+        var item = FileSystemMockFactory.CreateItem(path);
         var repository = CreateRepository();
         var hasher = CreateHasher();
 
@@ -278,5 +278,5 @@ public class FileSystemEventHashBucketTests
     private static IFileSystemItemRepository CreateRepository()
         => Substitute.For<IFileSystemItemRepository>();
 
-    private static FileSystemEvent CreateEvent(FileSystemPath? path) => FileSystemEvent.Created(path ?? MockFactory.CreatePath());
+    private static FileSystemEvent CreateEvent(FileSystemPath? path) => FileSystemEvent.Created(path ?? FileSystemMockFactory.CreatePath());
 }

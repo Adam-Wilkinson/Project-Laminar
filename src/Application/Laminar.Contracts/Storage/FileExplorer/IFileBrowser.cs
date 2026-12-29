@@ -1,6 +1,4 @@
 using Laminar.Contracts.Base.ActionSystem;
-using Laminar.Domain.Notification.Collections;
-using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Contracts.Storage.FileExplorer;
 
@@ -10,17 +8,19 @@ namespace Laminar.Contracts.Storage.FileExplorer;
 /// </summary>
 public interface IFileBrowser
 {
-    public IReadOnlyObservableCollection<IFileSystemRootFolder> RootFolders { get; }
-    
-    public Task<IUserActionResult> Add(string itemName, IFileSystemFolder parent, int indexInParent, FileSystemItemType type);
-    
-    public Task<IUserActionResult> Move(IFileSystemItem itemToMove, IFileSystemFolder destinationFolder, int destinationIndex);
+    // public IReadOnlyObservableList<IFileSystemRootFolder> RootFolders { get; }
 
-    public Task<IUserActionResult> Delete(IFileSystemItem itemToDelete);
+    public const string ActionScopeKey = "FileBrowser";
+    
+    public IUserActionScope ActionScope { get; }
 
-    public Task<IUserActionResult> Rename(IFileSystemItem itemToRename, string newName);
+    public Task<UserActionResult> Add(string itemName, IFileSystemFolder parent, int indexInParent, FileSystemItemType type);
+    
+    public Task<UserActionResult> Move(IFileSystemItem itemToMove, IFileSystemFolder destinationFolder, int destinationIndex);
+
+    public Task<UserActionResult> Delete(IFileSystemItem itemToDelete);
+
+    public Task<UserActionResult> Rename(IFileSystemItem itemToRename, string newName);
     
     public bool OpenInSystemFileBrowser(IFileSystemItem item);
-    Task<IUserActionResult> RemoveRootFolder(FileSystemPath rootFolderPath);
-    Task<IUserActionResult> AddRootFolder(FileSystemPath newRootFolderPath);
 }

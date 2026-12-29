@@ -1,60 +1,42 @@
-﻿using Laminar.Contracts.Base.PluginLoading;
+﻿using Laminar.Contracts.Base;
 using Laminar.Contracts.Scripting.NodeWrapping;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.Notification;
+using Laminar.Contracts.Workspaces;
+using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Base.UserInterface;
 using Laminar.PluginFramework;
-using Laminar.PluginFramework.NodeSystem;
-using Laminar.PluginFramework.NodeSystem.Components;
-using Laminar.PluginFramework.UserInterface;
 using Laminar.PluginFramework.UserInterface.UserInterfaceDefinitions;
 
 namespace Laminar.Implementation.Scripting.NodeWrapping;
 
-public class NodeFactory(IEncodableDataFactory dataFactory, ILoadedNodeManager loadedNodeManager, IPluginRegistry pluginRegistry) : INodeFactory
+internal sealed class NodeFactory(IEncodableDataFactory dataFactory, IExceptionHandler exceptionHandler) : INodeFactory
 {
-    private const string PluginKey = "Plugin";
-    private const string TypeKey = "Type";
-
-    public IWrappedNode FromPersistentData(IPersistentDictionary persistentDictionary)
+    public const string PluginVersionKey = "plugin-version";
+    public const string PluginKey = "plugin";
+    private const string NodeNameKey = "type";
+    
+    public INodeContainer FromPersistentData(IPersistentDictionary persistentDictionary, IWorkspace host)
     {
-        string pluginName = persistentDictionary[PluginKey].GetValue<string>().Value;
-        string nodeTypeName = persistentDictionary[TypeKey].GetValue<string>().Value;
+        var pluginName = persistentDictionary.GetValueOrThrow<string>(PluginKey);
+        var pluginVersion = persistentDictionary.GetValueOrThrow<SemanticVersion>(PluginVersionKey);
+        var nodeName = persistentDictionary.GetValueOrThrow<string>(NodeNameKey);
+        var nodeDescriptor = new NodeDescriptor(new VersionedPluginId(pluginName, pluginVersion), nodeName);
         
-        var plugin = pluginRegistry.GetPluginFromName(pluginName);
-        var pluginType = plugin.RuntimeAssembly.GetType(nodeTypeName);
-
-        if (pluginType is null)
-        {
-            throw new InvalidOperationException($"Unable to find node type {nodeTypeName} in plugin {pluginName}");
-        }
-        
-        if (loadedNodeManager.GetInfoFrom(pluginType) is not { } loadedNodeInfo)
-        {
-            throw new InvalidOperationException($"Unable to get node info for type {pluginType}");
-        }
-        
-        var node = loadedNodeInfo.CreateInstance();
-        
-        var nameRow = LaminarFactory.Component.CreateSingleRow(null, new ObservableValueInterfaceData<EditableLabel, string>(persistentDictionary["Name"].GetValueOrInitialize(node.NodeName))
+        var nameRow = LaminarFactory.Component.CreateSingleRow(null, new ObservableValueInterfaceData<EditableLabel, string>(persistentDictionary["Name"].GetValueOrInitialize(""))
         {
             Name = "",
             Definition = new EditableLabel()
         }, null);
-        
-        return new WrappedNode(node, persistentDictionary)
-        {
-            NameRow = nameRow,
-            Info = loadedNodeInfo
-        };
+
+        return new NodeContainer(nodeDescriptor, nameRow, persistentDictionary, host, exceptionHandler);
     }
 
-    public IWrappedNode FromNodeInfo(ILoadedNodeInfo loadedNode)
+    public INodeContainer FromDescriptor(NodeDescriptor descriptor, IWorkspace host)
     {
-        ArgumentNullException.ThrowIfNull(loadedNode.NodeType.FullName);
         var persistentDictionary = dataFactory.GetEncodableData<IPersistentDictionary>();
-        persistentDictionary[PluginKey].GetValueOrInitialize(loadedNode.Plugin.PluginName);
-        persistentDictionary[TypeKey].GetValueOrInitialize(loadedNode.NodeType.FullName);
-        return FromPersistentData(persistentDictionary);
+        persistentDictionary[PluginKey].GetValueOrInitialize(descriptor.Plugin.Name);
+        persistentDictionary[PluginVersionKey].GetValueOrInitialize(descriptor.Plugin.Version);
+        persistentDictionary[NodeNameKey].GetValueOrInitialize(descriptor.NodeName);
+        return FromPersistentData(persistentDictionary, host);
     }
 }

@@ -7,56 +7,53 @@ using Laminar.Implementation.Base.ActionSystem;
 
 namespace Laminar.Implementation.Storage.FileExplorer.UserActions;
 
-internal readonly struct RenameStorageItemAction(
-    string newName, 
-    IFileSystemItem item, 
-    FileBrowserActionDependencies dependencies) : IUserAction
+internal readonly struct RenameStorageItemAction(string newName, IFileSystemItem item) : IUserAction
 {
+    private readonly IUserActionDataRequest _namingConflictRequest =
+        new UserActionDataRequest<NamingConflictResolution>(new NameClashOnRenameException(newName));
+    
     public IFileSystemItem Target => item;
     
-    public bool CanExecute { get; } = !dependencies.FileSystem.GetNameWithoutExtension(item.Path).Equals(newName);
-
-    public Task<IUserActionResult> Execute()
+    public async Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
+        if (context.TryGetRegisteredDependency<FileBrowserActionDependencies>() is not { } dependencies)
+        {
+            return IUserActionExecutionOutcome.Error(new ActionDependencyNotFoundException(typeof(FileBrowserActionDependencies), this));
+        }
+        
         var oldName = dependencies.FileSystem.GetNameWithoutExtension(item.Path);
         var itemExtension = dependencies.FileSystem.GetExtension(item.Path);
 
         if (Equals(oldName, newName))
         {
-            return Task.FromResult(IUserActionResult.Ineffectual());
+            return IUserActionExecutionOutcome.Ineffectual();
         }
         
         if (item.ParentFolder is not { } parentFolder)
         {
-            return Task.FromResult(IUserActionResult.Error(new InvalidOperationException("The storage item does not have a parent")));
+            return IUserActionExecutionOutcome.Error(new InvalidOperationException("The storage item does not have a parent"));
         }
 
         if (newName.ContainsAny(Path.GetInvalidFileNameChars()))
         {
-            return Task.FromResult(IUserActionResult.Error(new InvalidStorageItemNameException(newName)));
+            return IUserActionExecutionOutcome.Error(new InvalidStorageItemNameException(newName));
         }
 
-        string name = newName;
-        FileBrowserActionDependencies actionDependencies = dependencies;
-        
-        if (parentFolder.GetOrLoadContents().FirstOrDefault(sibling => name.Equals(
-                actionDependencies.FileSystem.GetNameWithoutExtension(sibling.Path), FileSystemPath.RuntimeStringComparison)) 
-            is { } clash)
+        var parentFolderContents = await parentFolder.GetOrLoadContentsAsync();
+        if (parentFolderContents.FirstOrDefault(NameEqualsItemName) is { } clashItem && !Equals(clashItem, item))
         {
-            RenameStorageItemAction renameAction = this;
-            IFileSystemItem targetItem = item;
-            
-            return Task.FromResult<IUserActionResult>(new ResolvableError<NamingConflictResolution>
+            switch (await context.DataRetrievers.GetData(_namingConflictRequest))
             {
-                Exception = new FileWithNameExistsException(newName),
-                Resolve = resolution => resolution switch
-                {
-                    NamingConflictResolution.IncrementName => new AlternativeActionFound(new RenameStorageItemAction(name + " (1)", targetItem, actionDependencies)),
-                    NamingConflictResolution.ReplaceItem => new AlternativeActionFound(new CompoundAction(new DeleteStorageItemAction(clash, actionDependencies), renameAction)),
-                    _ => throw new InvalidOperationException(),
-                },
-                OnCancelled = item.Refresh,
-            });
+                case DataRequestSucceeded<NamingConflictResolution> { Data: NamingConflictResolution.IncrementName }:
+                    return await new RenameStorageItemAction(newName + "(1)", item).Execute(context);
+                case DataRequestSucceeded<NamingConflictResolution> { Data: NamingConflictResolution.ReplaceItem }:
+                    return await new CompoundAction(new MoveToRecyclingBinAction(clashItem), this).Execute(context);
+                case DataRequestUnresolved:
+                    return IUserActionExecutionOutcome.Error(new NameClashOnRenameException(newName));
+                case DataRequestCancelled:
+                    item.Refresh();
+                    return IUserActionExecutionOutcome.Ineffectual();
+            }
         }
         
         try
@@ -65,9 +62,12 @@ internal readonly struct RenameStorageItemAction(
         }
         catch (IOException exception)
         {
-            return Task.FromResult(IUserActionResult.Error(exception));
+            return IUserActionExecutionOutcome.Error(exception);
         }
         
-        return Task.FromResult(IUserActionResult.Success(new RenameStorageItemAction(oldName, item, dependencies)));
+        return IUserActionExecutionOutcome.Success(new RenameStorageItemAction(oldName, item));
     }
+    
+    private bool NameEqualsItemName(IFileSystemItem comparisonItem)
+        => item.UserFriendlyName.Equals(comparisonItem.UserFriendlyName, FileSystemPath.RuntimeStringComparison);
 }

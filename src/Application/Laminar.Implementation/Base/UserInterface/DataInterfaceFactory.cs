@@ -1,7 +1,6 @@
-using System.ComponentModel;
 using Laminar.Contracts.Base;
 using Laminar.Contracts.Base.UserInterface;
-using Laminar.PluginFramework;
+using Laminar.Domain.ValueObjects;
 using Laminar.PluginFramework.UserInterface;
 using Laminar.PluginFramework.UserInterface.UserInterfaceDefinitions;
 using Microsoft.Extensions.Logging;
@@ -14,8 +13,11 @@ public partial class DataInterfaceFactory(ITypeInfoStore typeInfoStore, ILogger<
     
     private readonly Dictionary<Type, List<(Type valueType, GenericDataFactory factory)>> _interfaceFactories = [];
     private readonly Dictionary<Type, List<FrontendInfo>> _frontendImplementations = [];
-
-    public void RegisterInterfaceFactory<TInterfaceDefinition, TValue, TInterface>(Func<TInterface> factory)
+    private readonly List<IRefreshable> _interfaceInstances = [];
+    
+    private RegistrationScope? _registrationScope;
+    
+    public IDisposable RegisterInterfaceFactory<TInterfaceDefinition, TValue, TInterface>(Func<TInterface> factory)
         where TInterfaceDefinition : IUserInterfaceDefinition, new()
         where TValue : notnull
         where TInterface : class
@@ -30,18 +32,28 @@ public partial class DataInterfaceFactory(ITypeInfoStore typeInfoStore, ILogger<
         {
             _frontendImplementations.Add(typeof(TInterfaceDefinition), []);
         }
-        
-        _frontendImplementations[typeof(TInterfaceDefinition)].Add(new FrontendInfo(typeof(TInterface), factory));
+
+        var newFrontendInfo = new FrontendInfo(typeof(TInterface), factory);
+        _frontendImplementations[typeof(TInterfaceDefinition)].Add(newFrontendInfo);
+
+        RefreshIfNoScopesActive();
+
+        return new FuncDisposable(() =>
+        {
+            _frontendImplementations[typeof(TInterfaceDefinition)].Remove(newFrontendInfo);
+            RefreshIfNoScopesActive();
+        });
     }
-    
-    public void RegisterInterface<TInterfaceDefinition, TValue, TInterface>()
-        where TInterfaceDefinition : IUserInterfaceDefinition, new()
-        where TInterface : class, new()
-        where TValue : notnull 
-        => RegisterInterfaceFactory<TInterfaceDefinition, TValue, TInterface>(() => new TInterface());
 
     public IDataInterface<TFrontend> GetDataInterface<TFrontend>(IInterfaceData interfaceData)
-        where TFrontend : class, new() => new DataInterface<TFrontend>(interfaceData, this);
+        where TFrontend : class, new()
+    {
+        var newInterface = new DataInterface<TFrontend>(interfaceData, this);
+        _interfaceInstances.Add(newInterface);
+        return newInterface;
+    }
+
+    public IDisposable CreateRegistrationScope() => (_registrationScope ??= new RegistrationScope(this)).Increment();
 
     public (TFrontend, IInterfaceData) GetFrontendAndData<TFrontend>(IInterfaceData interfaceData)
         where TFrontend : class, new()
@@ -62,12 +74,13 @@ public partial class DataInterfaceFactory(ITypeInfoStore typeInfoStore, ILogger<
             }
         }
 
-        if (interfaceData.Value.GetType().IsEnum && TryGetFrontendAndData<TFrontend>(interfaceData, new EnumDropdown()) is { } enumResult)
+        if (interfaceData.Value.GetType().IsEnum 
+            && TryGetFrontendAndData<TFrontend>(interfaceData, new EnumDropdown()) is { } enumResult)
         {
             return enumResult;
         }
 
-        var defaultViewerData = new InterfaceDataGenericWrapper<DefaultViewer, None>(interfaceData, new DefaultViewer());
+        var defaultViewerData = new InterfaceDataGenericWrapper<DefaultViewer, object>(interfaceData, new DefaultViewer());
         if (GetFrontendFromData<TFrontend>(defaultViewerData) is { } defaultResult)
         {
             return (defaultResult, interfaceData);
@@ -143,80 +156,46 @@ public partial class DataInterfaceFactory(ITypeInfoStore typeInfoStore, ILogger<
             not null => new InterfaceDataGenericWrapper<TInterfaceDefinition, TValue>(interfaceData, (TInterfaceDefinition)interfaceDefinition),
             _ => null,
         };
+
+    private void RefreshIfNoScopesActive()
+    {
+        if (_registrationScope is { Depth: > 0 }) return;
+        RefreshInterfaces();
+    }
     
-    [LoggerMessage(LogLevel.Error, "The requested data interface {definitionType} has implementations, but none of them are for the correct frontend type {frontendType}. System will fall back along default interfaces")]
+    private void RefreshInterfaces()
+    {
+        foreach (var instance in _interfaceInstances)
+        {
+            instance.Refresh();
+        }
+    }
+    
+    [LoggerMessage(LogLevel.Error, "The requested data interface {DefinitionType} has implementations, but none of them are for the correct frontend type {FrontendType}. System will fall back along default interfaces")]
     static partial void LogRequestedDataInterfaceNoFrontend(ILogger<DataInterfaceFactory> logger, Type definitionType, Type frontendType);
 
-    [LoggerMessage(LogLevel.Error, "The requested data interface type {definitionType} has no implementations. System will fall back along default interfaces")]
+    [LoggerMessage(LogLevel.Error, "The requested data interface type {DefinitionType} has no implementations. System will fall back along default interfaces")]
     static partial void LogRequestedDataInterfaceNoImplementations(ILogger<DataInterfaceFactory> logger, Type definitionType);
     
     private record struct FrontendInfo(Type FrontendType, Func<object> Factory);
-}
 
-public class InterfaceDataGenericWrapper<TInterfaceDefinition, TValue> : IInterfaceData<TInterfaceDefinition, TValue>, IDisposable
-    where TInterfaceDefinition : IUserInterfaceDefinition where TValue : notnull
-{
-    private readonly IInterfaceData _internal;
-    private readonly IInterfaceData<TValue>? _genericDataInternal;
-    
-    public InterfaceDataGenericWrapper(IInterfaceData<TValue> interfaceData, TInterfaceDefinition interfaceDefinition) : this((IInterfaceData)interfaceData, interfaceDefinition)
+    private class RegistrationScope(DataInterfaceFactory owner) : IDisposable
     {
-        _genericDataInternal = interfaceData;
-    }
-
-    public InterfaceDataGenericWrapper(IInterfaceData interfaceData, TInterfaceDefinition interfaceDefinition)
-    {
-        _internal = interfaceData;
-        _internal.PropertyChanged += InterfaceData_PropertyChanged;
-        Definition = interfaceDefinition;
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-    
-    public bool IsUserEditable => _internal.IsUserEditable;
-
-    public TValue Value
-    {
-        get => _genericDataInternal is not null ? _genericDataInternal.Value : (TValue)_internal.Value;
-        set
+        public int Depth { get; private set; }
+        
+        public RegistrationScope Increment()
         {
-            if (!IsUserEditable) throw new InvalidOperationException();
-            if (_genericDataInternal is not null)
+            Depth++;
+            return this;
+        }
+        
+        public void Dispose()
+        {
+            Depth--;
+            if (Depth == 0)
             {
-                _genericDataInternal.Value = value;
-            }
-            else
-            {
-                _internal.Value = value;
+                owner.RefreshInterfaces();
             }
         }
-    }
-
-    public string Name => _internal.Name;
-
-    private void InterfaceData_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(IInterfaceData.Definition)) return;
-        PropertyChanged?.Invoke(this, e);
-    }
-
-    public TInterfaceDefinition Definition { get; }
-    
-    public void SetValue(TValue value)
-    {
-        if (_genericDataInternal is not null)
-        {
-            _genericDataInternal.SetValue(value);
-        }
-        else
-        {
-            _internal.SetValue(value);
-        }
-    }
-
-    public void Dispose()
-    {
-        _internal.PropertyChanged -= InterfaceData_PropertyChanged;
-        GC.SuppressFinalize(this);
     }
 }

@@ -1,18 +1,22 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Text;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Laminar.Avalonia.DragDrop;
 using Laminar.Avalonia.SelectAndMove;
-using Laminar.Avalonia.ViewModels.Services;
+using Laminar.Avalonia.ViewModels.Contracts;
+using Laminar.Avalonia.ViewModels.Primitives;
 using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Contracts.Scripting;
 using Laminar.Contracts.Scripting.Connection;
 using Laminar.Contracts.Scripting.NodeWrapping;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.Notification.Collections;
-using Laminar.Domain.Notification.Value;
+using Laminar.Contracts.Workspaces;
+using Laminar.Domain.Observables.Collections;
+using Laminar.Domain.Observables.Value;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Storage.PersistentData;
 using Laminar.PluginFramework.NodeSystem.Connectors;
@@ -23,40 +27,55 @@ namespace Laminar.Avalonia.ViewModels;
 
 public partial class ScriptEditorViewModel(
     IScript script, 
-    IScriptEditor editor, 
-    IUserActionManager userActionManager,
+    IScriptEditor editor,
     IEncodableDataFactory dataFactory,
-    IScriptingFactory scriptingFactory,
+    INodeGraphDataHandler nodeGraphDataHandler,
     Option<IClipboard> optionalClipboard)
-    : DropTargetViewModel, IConnectionInteractionHandler, IClipboardProvider
+    : ViewModelBase(script), IDropTarget, IUndoRedoScope, IConnectionInteractionHandler, IClipboardProvider
 {
     private static readonly IPersistentDataTranscoder DefaultClipboardTranscoder = new JsonPersistentDataTranscoder(null!); 
     
     private readonly Dictionary<object, ScriptEditorItemModel> _itemModels = [];
-    private FlattenedObservableTree<ScriptEditorItemModel>? _models;
     
+    private BoundObservableList<ScriptEditorItemModel>? _models;
     private IUserActionSession? _userActionSession;
 
     [ObservableProperty]
     public partial CanvasSelectionModel? SelectionModel { get; set; }
 
-    [ObservableProperty] public partial double PanX { get; set; } = script.Pan.Value.X;
-    [ObservableProperty] public partial double PanY { get; set; } = script.Pan.Value.Y;
+    [ObservableProperty] 
+    public partial double PanX { get; set; } = script.Pan.Value.X;
+    [ObservableProperty] 
+    public partial double PanY { get; set; } = script.Pan.Value.Y;
     
     public IObservableValue<double> Zoom { get; } = script.Zoom;
 
-    public IReadOnlyObservableCollection<ScriptEditorItemModel> VisualElements 
-        => _models ??= new FlattenedObservableTree<ScriptEditorItemModel>(
-                script.NodeTree.Nodes.ObservableMap(CreateItemModel),
-                script.NodeTree.Connections.ObservableMap(CreateItemModel));
+    public IWorkspace Workspace => script.Host;
+
+    public UndoRedoHandler UndoRedo { get; } = new(script.ActionScope);
     
-    public override bool Drop(object? payload, AvaloniaPoint location, object? receptacleTag)
+    public IReadOnlyObservableList<ScriptEditorItemModel> VisualElements 
+        => _models ??= new BoundObservableList<ScriptEditorItemModel>(GetVisualElements());
+
+    protected override void OnTargetPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (payload is not IWrappedNode wrapped) return false;
+        if (e.PropertyName == nameof(IScript.NodeGraph))
+        {
+            _models?.BindTo(GetVisualElements());
+        }
+    }
+
+    public bool HoverEnter(object? payload, AvaloniaPoint location, object? receptacleTag) => false;
+
+    public bool HoverLeave(object? payload, AvaloniaPoint location, object? receptacleTag) => false;
+
+    public bool Drop(object? payload, AvaloniaPoint location, object? receptacleTag)
+    {
+        if (payload is not INodeContainer wrapped) return false;
 
         var addNodeAction =
             editor.AddMatchingNodeAction(script, wrapped, new LaminarPoint { X = location.X, Y = location.Y });
-        userActionManager.ExecuteAction(addNodeAction);
+        script.ActionScope.ExecuteAction(addNodeAction);
         return true;
     }
 
@@ -64,17 +83,17 @@ public partial class ScriptEditorViewModel(
     {
         if (connector.Flags.HasFlag(ConnectorFlags.AcceptsConnections))
         {
-            _userActionSession = userActionManager.BeginSession();
+            _userActionSession = script.ActionScope.BeginSession();
             return connector;            
         }
 
         if (connector.Flags == (ConnectorFlags.HasConnections | ConnectorFlags.ConnectionsSaturated))
         {
-            var connections = script.NodeTree.GetConnectionsTo(connector);
+            var connections = script.NodeGraph.GetConnectionsTo(connector);
             if (connections.Count == 0) return null;
             var connectionInfo = connections.First();
 
-            _userActionSession ??= userActionManager.BeginSession();
+            _userActionSession ??= script.ActionScope.BeginSession();
             _userActionSession.ExecuteAction(editor.DeleteConnectionAction(script, connectionInfo.Connection));
             
             return connectionInfo.OppositeConnector;
@@ -85,9 +104,9 @@ public partial class ScriptEditorViewModel(
 
     public bool HoverConnection(IConnector first, IConnector second)
     {
-        _userActionSession ??= userActionManager.BeginSession();
+        _userActionSession ??= script.ActionScope.BeginSession();
 
-        if (script.NodeTree.ConnectionExists(first, second, out _)) return false;
+        if (script.NodeGraph.ConnectionExists(first, second, out _)) return false;
         
         if (editor.FindBridgeConnectorsAction(script, first, second) is not { } bridgeAction) return false;
 
@@ -101,7 +120,7 @@ public partial class ScriptEditorViewModel(
     {
         if (SelectionModel is null || SelectionModel.SelectedItems.Count == 0) return;
 
-        using var session = userActionManager.BeginSession();
+        using var session = script.ActionScope.BeginSession();
         foreach (var connection in SelectionModel.SelectedItems
                      .Cast<ScriptEditorItemModel>()
                      .Select(x => x.CoreElement)
@@ -114,7 +133,7 @@ public partial class ScriptEditorViewModel(
         foreach (var connection in SelectionModel.SelectedItems
                      .Cast<ScriptEditorItemModel>()
                      .Select(x => x.CoreElement)
-                     .OfType<IWrappedNode>()
+                     .OfType<INodeContainer>()
                      .ToList())
         {
             session.ExecuteAction(editor.DeleteNodeAction(script, connection));
@@ -169,14 +188,14 @@ public partial class ScriptEditorViewModel(
     {
         if (!CanCopyToClipboard || optionalClipboard.Value is not { } clipboard) return;
 
-        List<IWrappedNode> selectedNodes = [];
+        List<INodeContainer> selectedNodes = [];
         List<IConnection> selectedConnections = [];
         
         foreach (var selected in SelectionModel?.SelectedItems.Cast<ScriptEditorItemModel>() ?? [])
         {
             switch (selected.CoreElement)
             {
-                case IWrappedNode wrappedNode:
+                case INodeContainer wrappedNode:
                     selectedNodes.Add(wrappedNode);
                     break;
                 case IConnection connection:
@@ -185,8 +204,8 @@ public partial class ScriptEditorViewModel(
             }
         }
         
-        var encodedNodeTree = scriptingFactory
-            .CreateNodeTree(selectedNodes, selectedConnections)
+        var encodedNodeTree = nodeGraphDataHandler
+            .CreateNodeTree(script.Host, selectedNodes, selectedConnections)
             .PersistentData
             .Encode(DefaultClipboardTranscoder);
         
@@ -217,12 +236,12 @@ public partial class ScriptEditorViewModel(
         foreach (var transferItem in result.Items)
         {
             var stringResult = await transferItem.TryGetTextAsync();
-            if (stringResult is null) continue;
+            if (string.IsNullOrWhiteSpace(stringResult)) continue;
             var dictionary = dataFactory.GetEncodableData<IPersistentDictionary>();
             dictionary.Decode(DefaultClipboardTranscoder, DefaultClipboardTranscoder.BytesToElement(Encoding.UTF8.GetBytes(stringResult))!);
-            var deserializedNodeTree = scriptingFactory.NodeTreeFromPersistentData(dictionary);
+            var deserializedNodeTree = nodeGraphDataHandler.NodeTreeFromPersistentData(script.Host, dictionary);
             var pasteAction = editor.AddSubTree(script, deserializedNodeTree);
-            await userActionManager.ExecuteAction(pasteAction);
+            await script.ActionScope.ExecuteAction(pasteAction);
         }
         
         VisualElements.CollectionChanged -= SelectNewItems;
@@ -240,7 +259,7 @@ public partial class ScriptEditorViewModel(
         }
     }
 
-    public bool CanCopyToClipboard => SelectionModel is not null && SelectionModel.SelectedItems.Cast<ScriptEditorItemModel>().Any(x => x.CoreElement is IWrappedNode);
+    public bool CanCopyToClipboard => SelectionModel is not null && SelectionModel.SelectedItems.Cast<ScriptEditorItemModel>().Any(x => x.CoreElement is INodeContainer);
 
     partial void OnPanXChanged(double value)
     {
@@ -252,12 +271,17 @@ public partial class ScriptEditorViewModel(
         script.Pan.Value = new LaminarPoint { X = PanX, Y = PanY };
     }
 
+    private IReadOnlyObservableList<ScriptEditorItemModel> GetVisualElements()
+        => new FlattenedObservableTree<ScriptEditorItemModel>(
+            script.NodeGraph.Nodes.ObservableMap(CreateItemModel),
+            script.NodeGraph.Connections.ObservableMap(CreateItemModel));
+    
     private ScriptEditorItemModel CreateItemModel(object target)
     {
         var output = target switch
         {
             IConnection connection => new ScriptEditorItemModel(connection),
-            IWrappedNode node => new ScriptEditorItemModel(node),
+            INodeContainer node => new ScriptEditorItemModel(node),
             not null => throw new InvalidOperationException($"Unknown script editor item model {target}"),
             null => throw new ArgumentNullException(nameof(target))
         };

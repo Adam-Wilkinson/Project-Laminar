@@ -1,30 +1,42 @@
+using DotnetHelper;
+
 namespace Laminar.PluginFrameworkSetup;
 
 public static class PluginFrameworkHandler
 {
     private const string PluginFrameworkVersion = "src/PluginFramework/Laminar.PluginFramework.Version/Laminar.PluginFramework.Version.csproj";
+    private const string PluginFrameworkCLI = "Laminar.PluginFramework.CLI";
     private static readonly string[] PluginFrameworkPackages =
     [
+        PluginFrameworkCLI,
         "Laminar.PluginFramework.Core",
         "Laminar.PluginFramework.SourceGeneration",
         "Laminar.PluginFramework",
     ];
     
-    private static readonly string PluginFrameworkVersionFile = Path.Combine(Dotnet.RepoRoot, ".nuget.local", "PluginFramework.Version.props");
+    private static readonly string LocalNuget;
+    private static readonly string PluginFrameworkVersionFile;
+    private static readonly IDotnet Dotnet;
+    
+    static PluginFrameworkHandler()
+    {
+        Dotnet = new Dotnet();
+        LocalNuget = Path.Combine(Dotnet.GetRepoRoot(), ".nuget.local");
+        PluginFrameworkVersionFile = Path.Combine(LocalNuget, "Laminar.PluginFramework.Version.props");
+    }
     
     public static async Task Setup()
     {
-        var localNuget = Path.Combine(Dotnet.RepoRoot, ".nuget.local");
-        if (!Directory.Exists(localNuget))
+        if (!Directory.Exists(LocalNuget))
         {
-            Directory.CreateDirectory(localNuget);
+            Directory.CreateDirectory(LocalNuget);
         }
         
         await Dotnet.ShutdownBuildServer();
 
         // Get PluginFramework version via probe project
         var output =
-            await Dotnet.Pack(PluginFrameworkVersion, Dotnet.EmitPluginFrameworkVersion, Dotnet.DoNotUseSharedCompilation);
+            await Dotnet.Pack(PluginFrameworkVersion, IDotnet.EmitPluginFrameworkVersion, IDotnet.DoNotUseSharedCompilation);
 
         var pluginVersion = ExtractPluginFrameworkVersion(output.StdOut);
         var persistentPluginVersion = await GetPersistentPluginFrameworkVersion();
@@ -40,29 +52,36 @@ public static class PluginFrameworkHandler
         foreach (var pluginFramework in PluginFrameworkPackages)
         {
             if (!currentPluginVersionValid) break;
-            if (!File.Exists(Path.Combine(localNuget, $"{pluginFramework}.{pluginVersion}.nupkg")))
+            if (!File.Exists(Path.Combine(LocalNuget, $"{pluginFramework}.{pluginVersion}.nupkg")))
             {
                 Console.WriteLine("Unable to find package {0} of expected version {1}", pluginFramework, pluginVersion);
                 currentPluginVersionValid = false;
             }
         }
 
-        if (!currentPluginVersionValid)
+        if (currentPluginVersionValid)
         {
-            Console.WriteLine("Rebuilding and restoring...");
-
-            foreach (var pluginFramework in PluginFrameworkPackages)
-            {
-                await Dotnet.Pack($"src/PluginFramework/{pluginFramework}/{pluginFramework}.csproj",
-                    Dotnet.PluginFrameworkVersion(pluginVersion), Dotnet.DoNotUseSharedCompilation);
-            }
-
-            await SetPersistentPluginFrameworkVersion(pluginVersion);
-            
-            // Repo should be stable, restore to check:
-            await Dotnet.Restore();
-            await Dotnet.ShutdownBuildServer();
+            Console.WriteLine("Plugin framework version unchanged. Rebuild skipped");
+            return;
         }
+        
+        Console.WriteLine("Rebuilding and restoring...");
+
+        foreach (var pluginFramework in PluginFrameworkPackages)
+        {
+            await Dotnet.Pack($"src/PluginFramework/{pluginFramework}/{pluginFramework}.csproj",
+                IDotnet.PluginFrameworkVersion(pluginVersion), IDotnet.DoNotUseSharedCompilation);
+        }
+
+        await SetPersistentPluginFrameworkVersion(pluginVersion);
+        
+        // Repo should be stable, restore to check:
+        await Dotnet.Restore();
+        await Dotnet.ShutdownBuildServer();
+
+        await Dotnet.New("tool-manifest");
+        await Dotnet.Tool("update", PluginFrameworkCLI, IDotnet.Prerelease, IDotnet.Local);
+        await Dotnet.Tool("restore");
     }
     
     private static string ExtractPluginFrameworkVersion(string buildOutput)

@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using Laminar.Domain.Notifications;
+using Laminar.Domain.Observables.Value;
 using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Contracts.Storage.FileExplorer;
@@ -13,6 +15,8 @@ public interface IFileSystemItem : INotifyPropertyChanged
 
     public FileSystemItemType Info { get; }
     
+    public IReadOnlyObservableValue<FileSystemItemStatus> Status { get; }
+    
     public string UserFriendlyName { get; }
 
     public bool IsEnabled { get; set; }
@@ -21,7 +25,7 @@ public interface IFileSystemItem : INotifyPropertyChanged
     
     public IFileSystemFolder? ParentFolder { get; }
 
-    public event EventHandler? Deleted;
+    public INotifications Notifications { get; }
     
     public void Refresh();
 }

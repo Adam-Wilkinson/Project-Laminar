@@ -12,12 +12,6 @@ namespace BasicFunctionality;
 
 public class PluginFront : IPlugin
 {
-    public Platforms Platforms { get; } = Platforms.Windows | Platforms.Mac | Platforms.Linux;
-
-    public string PluginName { get; } = "Base plugin functionality";
-
-    public string PluginDescription { get; } = "Implements all the base functionality for Project: Laminar";
-
     public void Register(IPluginHost host)
     {
         host.RegisterType<double>("#FF0000", "Number", 0.0, new NumberEntry(), new StringViewer { MaxStringLength = 6 }, null);

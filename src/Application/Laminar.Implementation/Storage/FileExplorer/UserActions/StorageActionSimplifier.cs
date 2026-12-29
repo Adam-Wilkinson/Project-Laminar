@@ -2,19 +2,13 @@ using Laminar.Contracts.Base.ActionSystem;
 
 namespace Laminar.Implementation.Storage.FileExplorer.UserActions;
 
-public class StorageActionSimplifier(FileBrowserActionDependencies dependencies) : IUserActionSimplifier
+public class StorageActionSimplifier : IUserActionSimplifier
 {
-    public IUserActionSimplification Simplify(IUserAction first, IUserAction second) => (first, second) switch
+    public IUserActionSimplification Simplify(IUserAction first, IUserAction second, IActionContext context) => (first, second) switch
     {
-        (AddRootFolderAction addRootFolderFirst, RemoveRootFolderAction removeRootFolderSecond) 
-            when addRootFolderFirst.RootFolderPath == removeRootFolderSecond.RootFolderPath => IUserActionSimplification.Undoes(),
+        (MoveToRecyclingBinAction deleteFirst, AddStorageItemAction addSecond) => DeleteThenAdd(deleteFirst, addSecond),
         
-        (RemoveRootFolderAction removeRootFolderFirst, AddRootFolderAction addRootFolderSecond)
-            when addRootFolderSecond.RootFolderPath == removeRootFolderFirst.RootFolderPath => IUserActionSimplification.Undoes(),
-        
-        (DeleteStorageItemAction deleteFirst, AddStorageItemAction addSecond) => DeleteThenAdd(deleteFirst, addSecond),
-        
-        (AddStorageItemAction addFirst, DeleteStorageItemAction deleteSecond)
+        (AddStorageItemAction addFirst, MoveToRecyclingBinAction deleteSecond)
             when deleteSecond.Target.Path.NameAndExtension == addFirst.ItemNameAndExtension && deleteSecond.Target.ParentFolder == addFirst.Parent
             => IUserActionSimplification.Undoes(),
         
@@ -27,7 +21,7 @@ public class StorageActionSimplifier(FileBrowserActionDependencies dependencies)
         _ => IUserActionSimplification.None(),
     };
 
-    private IUserActionSimplification DeleteThenAdd(DeleteStorageItemAction delete, AddStorageItemAction add)
+    private IUserActionSimplification DeleteThenAdd(MoveToRecyclingBinAction delete, AddStorageItemAction add)
     {
         if (delete.Target.Path.NameAndExtension != add.ItemNameAndExtension ||
             delete.Target.ParentFolder != add.Parent) 
@@ -38,6 +32,6 @@ public class StorageActionSimplifier(FileBrowserActionDependencies dependencies)
             return IUserActionSimplification.Undoes();
         }
 
-        return IUserActionSimplification.NewEffectiveAction(new MoveStorageItemAction(delete.Target, add.Parent, add.IndexInParent, dependencies));
+        return IUserActionSimplification.NewEffectiveAction(new MoveStorageItemAction(delete.Target, add.Parent, add.IndexInParent));
     }
 }

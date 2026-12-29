@@ -12,151 +12,62 @@ public interface IPluginHost
     /// <summary>
     /// Adds a node to a specific menu group
     /// </summary>
-    /// <typeparam name="TNode">The type of the <see cref="IFunctionNode"/></typeparam>
+    /// <typeparam name="TNode">The type of the <see cref="INode"/></typeparam>
     /// <param name="menuItemName">The name of the root menu to add this to</param>
     /// <param name="subItemName">The name of the sub menu to add this to</param>
-    void AddNodeToMenu<TNode>(string menuItemName, string? subItemName = null)
-        where TNode : INode, new();
-
-    /// <summary>
-    /// Adds two nodes to a specific menu group
-    /// </summary>
-    /// <typeparam name="TNode1">The type of the first <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode2">The type of the second <see cref="IFunctionNode"/></typeparam>
-    /// <param name="menuItemName">The name of the root menu to add them to</param>
-    /// <param name="subItemName">The name of the sub menu to add them to</param>
-    void AddNodeToMenu<TNode1, TNode2>(string menuItemName, string? subItemName = null)
-        where TNode1 : INode, new()
-        where TNode2 : INode, new();
-
-    /// <summary>
-    /// Adds three nodes to a specific menu group
-    /// </summary>
-    /// <typeparam name="TNode1">The type of the first <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode2">The type of the second <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode3">The type of the third <see cref="IFunctionNode"/></typeparam>
-    /// <param name="menuItemName">The name of the root menu to add them to</param>
-    /// <param name="subItemName">The name of the sub menu to add them to</param>
-    void AddNodeToMenu<TNode1, TNode2, TNode3>(string menuItemName, string? subItemName = null)
-        where TNode1 : INode, new()
-        where TNode2 : INode, new()
-        where TNode3 : INode, new();
-
-    /// <summary>
-    /// Adds four nodes to a specific menu group
-    /// </summary>
-    /// <typeparam name="TNode1">The type of the first <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode2">The type of the second <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode3">The type of the third <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode4">The type of the fourth <see cref="IFunctionNode"/></typeparam>
-    /// <param name="menuItemName">The name of the root menu to add them to</param>
-    /// <param name="subItemName">The name of the sub menu to add them to</param>
-    void AddNodeToMenu<TNode1, TNode2, TNode3, TNode4>(string menuItemName, string? subItemName = null)
-        where TNode1 : INode, new()
-        where TNode2 : INode, new()
-        where TNode3 : INode, new()
-        where TNode4 : INode, new();
-
-    /// <summary>
-    /// Adds five nodes to a specific menu group
-    /// </summary>
-    /// <typeparam name="TNode1">The type of the first <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode2">The type of the second <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode3">The type of the third <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode4">The type of the fourth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode5">The type of the fifth <see cref="IFunctionNode"/></typeparam>
-    /// <param name="menuItemName">The name of the root menu to add them to</param>
-    /// <param name="subItemName">The name of the sub menu to add them to</param>
-    void AddNodeToMenu<TNode1, TNode2, TNode3, TNode4, TNode5>(string menuItemName, string? subItemName = null)
-        where TNode1 : INode, new()
-        where TNode2 : INode, new()
-        where TNode3 : INode, new()
-        where TNode4 : INode, new()
-        where TNode5 : INode, new();
-
-    /// <summary>
-    /// Adds six nodes to a specific menu group
-    /// </summary>
-    /// <typeparam name="TNode1">The type of the first <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode2">The type of the second <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode3">The type of the third <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode4">The type of the fourth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode5">The type of the fifth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode6">The type of the sixth <see cref="IFunctionNode"/></typeparam>
-    /// <param name="menuItemName">The name of the root menu to add them to</param>
-    /// <param name="subItemName">The name of the sub menu to add them to</param>
-    void AddNodeToMenu<TNode1, TNode2, TNode3, TNode4, TNode5, TNode6>(string menuItemName, string? subItemName = null)
-        where TNode1 : INode, new()
-        where TNode2 : INode, new()
-        where TNode3 : INode, new()
-        where TNode4 : INode, new()
-        where TNode5 : INode, new()
-        where TNode6 : INode, new();
-
-    /// <summary>
-    /// Adds seven nodes to a specific menu group
-    /// </summary>
-    /// <typeparam name="TNode1">The type of the first <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode2">The type of the second <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode3">The type of the third <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode4">The type of the fourth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode5">The type of the fifth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode6">The type of the sixth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode7">The type of the seventh <see cref="IFunctionNode"/></typeparam>
-    /// <param name="menuItemName">The name of the root menu to add them to</param>
-    /// <param name="subItemName">The name of the sub menu to add them to</param>
-    void AddNodeToMenu<TNode1, TNode2, TNode3, TNode4, TNode5, TNode6, TNode7>(string menuItemName, string? subItemName = null)
-        where TNode1 : INode, new()
-        where TNode2 : INode, new()
-        where TNode3 : INode, new()
-        where TNode4 : INode, new()
-        where TNode5 : INode, new()
-        where TNode6 : INode, new()
-        where TNode7 : INode, new();
-
-    /// <summary>
-    /// Adds eight nodes to a specific menu group
-    /// </summary>
-    /// <typeparam name="TNode1">The type of the first <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode2">The type of the second <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode3">The type of the third <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode4">The type of the fourth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode5">The type of the fifth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode6">The type of the sixth <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode7">The type of the seventh <see cref="IFunctionNode"/></typeparam>
-    /// <typeparam name="TNode8">The type of the eighth <see cref="IFunctionNode"/></typeparam>
-    /// <param name="menuItemName">The name of the root menu to add them to</param>
-    /// <param name="subItemName">The name of the sub menu to add them to</param>
-    void AddNodeToMenu<TNode1, TNode2, TNode3, TNode4, TNode5, TNode6, TNode7, TNode8>(string menuItemName, string? subItemName = null)
-        where TNode1 : INode, new()
-        where TNode2 : INode, new()
-        where TNode3 : INode, new()
-        where TNode4 : INode, new()
-        where TNode5 : INode, new()
-        where TNode6 : INode, new()
-        where TNode7 : INode, new()
-        where TNode8 : INode, new();
+    public void AddNodeToMenu<TNode>(string menuItemName, string? subItemName = null) where TNode : INode, new();
 
     /// <summary>
     /// Registers a node to be automatically used to convert between two types
     /// </summary>
     /// <typeparam name="TInput">The type which is input to the converter</typeparam>
     /// <typeparam name="TOutput">The type which is the output to the converter</typeparam>
-    /// <typeparam name="TConverter">The <see cref="IFunctionNode"/> which is used to convert</typeparam>
+    /// <typeparam name="TConverter">The <see cref="INode"/> which is used to convert</typeparam>
     /// <returns></returns>
-    bool TryAddTypeConverter<TInput, TOutput, TConverter>()
-        where TConverter : INode;
-
-    bool RegisterDataInterface<TInterfaceDefinition, TData, TInterface>()
-        where TInterfaceDefinition : IUserInterfaceDefinition, new() 
-        where TData : notnull
-        where TInterface : class, new();
+    public bool TryAddTypeConverter<TInput, TOutput, TConverter>() where TConverter : INode;
     
-    bool RegisterType<T>(string hexColour, string userFriendlyName, T defaultValue, IUserInterfaceDefinition defaultEditor, IUserInterfaceDefinition defaultDisplay, TypeSerializer<T>? serializer)
+    /// <summary>
+    /// Registers a type with the type system, so it can be used within Project: Laminar and displayed to the user
+    /// </summary>
+    /// <param name="hexColor">The color used to represent the type</param>
+    /// <param name="userFriendlyName">A user-friendly name that the type will be displayed as</param>
+    /// <param name="defaultValue">The default value the type will take when none is specified</param>
+    /// <param name="defaultEditor">The default interface to use to edit the type</param>
+    /// <param name="defaultDisplay">The default interface used to display the type</param>
+    /// <param name="serializer">The serializer used to write the type to disk</param>
+    /// <typeparam name="T">The type that is being registered</typeparam>
+    /// <returns>True if the type was successfully registered, false otherwise. Often fails if the type is already registered</returns>
+    public bool RegisterType<T>(
+        string hexColor, 
+        string userFriendlyName, 
+        T defaultValue, 
+        IUserInterfaceDefinition defaultEditor, 
+        IUserInterfaceDefinition defaultDisplay, 
+        TypeSerializer<T>? serializer)
         where T : notnull;
 
-    bool RegisterDataInterfaceFactory<TInterfaceDefinition, TData, TInterface>(Func<TInterface> factory)
+    /// <summary>
+    /// Registers an implementation of a data interface, used to display data to the user and potentially allow its modification.
+    /// </summary>
+    /// <param name="factory">A factory method that creates the interface</param>
+    /// <typeparam name="TInterfaceDefinition">The interface definition that will resolve to this type</typeparam>
+    /// <typeparam name="TData">The type of data that the interface shows</typeparam>
+    /// <typeparam name="TInterface">The type of the implementation</typeparam>
+    /// <returns></returns>
+    public bool RegisterDataInterfaceFactory<TInterfaceDefinition, TData, TInterface>(Func<TInterface> factory)
         where TInterfaceDefinition : IUserInterfaceDefinition, new()
         where TData : notnull
         where TInterface : class;
+
+    /// <summary>
+    /// Registers a resource to be cleaned up when the plugin is uninstalled
+    /// </summary>
+    /// <param name="disposable">A disposable that cleans up the resource</param>
+    public void RegisterCleanup(IDisposable disposable);
+
+    /// <summary>
+    /// Registers a resource to be cleaned up asynchronously when the plugin is uninstalled
+    /// </summary>
+    /// <param name="disposable">A disposable that cleans up the resource</param>
+    public void RegisterCleanup(IAsyncDisposable disposable);
 }

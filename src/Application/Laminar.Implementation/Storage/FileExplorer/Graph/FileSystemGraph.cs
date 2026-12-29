@@ -2,21 +2,22 @@ using System.Diagnostics;
 using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.DataManagement;
 using Laminar.Domain.ValueObjects;
 
 namespace Laminar.Implementation.Storage.FileExplorer.Graph;
 
 internal sealed class FileSystemGraph(
     IMutableFileSystemItemRepository repository,
-    IFileSystemItemFactory itemFactory) : IFileSystemGraph, IDisposable
+    IFileSystemItemFactory itemFactory) : IFileSystemGraph
 {
     private static MutationToken _token = null!;
-    private readonly FileSystemRoots _roots = new(_token, repository, itemFactory);
 
-    public IFileSystemRoots Roots => _roots;
-
-    public IFileSystemRootFolder RecyclingBin => field ??= _roots.CreateDetachedRoot(DataLocations.LocalDataFolder.ChildPath("Recycling Bin"));
+    public IRootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition)
+    {
+        var newRoot = itemFactory.CreateRootFolder(definition);
+        repository.Add(_token, newRoot.Folder);
+        return new RootFolderHandle(newRoot, this);
+    }
 
     public void Move(IFileSystemItem item, IFileSystemFolder newParent, int newIndex)
     {
@@ -46,7 +47,7 @@ internal sealed class FileSystemGraph(
     {
         repository.Remove(_token, item);
         ToMutable(item.ParentFolder).RemoveChildInternal(_token, item);
-        ToMutable(item).OnDeleted();
+        ToMutable(item).SetStatusInternal(_token, FileSystemItemStatus.Deleted);
     }
 
     public IFileSystemFolder AddFolder(IFileSystemFolder parent, int indexInParent, string name)
@@ -65,7 +66,11 @@ internal sealed class FileSystemGraph(
 
     public IFileSystemItem AddFromPersistentData(IFileSystemFolder parent, IPersistentDictionary persistentDictionary)
     {
-        var childName = persistentDictionary[IFileSystemItemFactory.PersistenceNameKey].GetValue<string>().Value;
+        var childName = persistentDictionary[IFileSystemItemFactory.PersistenceNameKey].GetValue<string>()
+            .TryGetResult(out var result, out var error)
+            ? result.Value
+            : throw new InvalidOperationException("Unable to get name of storage item", error);
+        
         if (repository.TryGetItem(parent.Path.ChildPath(childName), out _))
         {
             throw new InvalidOperationException("An item already exists at this path. This is likely an internal bug");
@@ -116,6 +121,8 @@ internal sealed class FileSystemGraph(
 
     internal static MutationToken GetTestingToken() => _token;
 
+    private void ReleaseRootFolder(IFileSystemFolder folder) => repository.Remove(_token, folder);
+
     private void AddItemInternal(IFileSystemFolder parent, int indexInParent, IFileSystemItem item)
     {
         ToMutable(parent).InsertChildInternal(_token, item, indexInParent);
@@ -153,13 +160,15 @@ internal sealed class FileSystemGraph(
         {
         }
     }
-
-    public void Dispose()
+    
+    private class RootFolderHandle(IRootFolderHandle original, FileSystemGraph owner) : IRootFolderHandle
     {
-        Roots.RemoveRootAt(RecyclingBin.Path, false);
-        while (Roots.Count > 0)
+        public IFileSystemFolder Folder { get; } = original.Folder;
+        
+        public void Dispose()
         {
-            Roots.RemoveRootAt(Roots[0].Path, false);
+            owner.ReleaseRootFolder(Folder);
+            original.Dispose();
         }
     }
 }

@@ -1,6 +1,6 @@
-﻿using Laminar.Domain.Notification;
-using Laminar.Domain.Notification.Collections;
-using Laminar.Domain.Notification.Value;
+﻿using Laminar.Domain.Observables;
+using Laminar.Domain.Observables.Collections;
+using Laminar.Domain.Observables.Value;
 
 namespace Laminar.Domain.Extensions;
 
@@ -21,7 +21,7 @@ public static class EnumerableExtensions
             return enumerable.SelectMany(c => selector(c).Flatten(selector)).Concat(enumerable);
         }
 
-        public IEnumerable<T> InsertInBetween(T newElement)
+        public IEnumerable<T> Weave(T newElement)
         {
             var enumerator = enumerable.GetEnumerator();
             enumerator.MoveNext();
@@ -32,19 +32,27 @@ public static class EnumerableExtensions
                 yield return newElement;
                 yield return enumerator.Current;
             }
+            
+            enumerator.Dispose();
         }
 
-        public IEnumerable<T> InsertInBetween(Func<T> newElementFactory)
+        /// <summary>
+        /// Finds the index of the first element in the enumerable that satisfies a given condition 
+        /// </summary>
+        /// <param name="predicate">The predicate to check elements against</param>
+        /// <returns>The index of the first element in the enumerable that satisfies predicate, -1 if none are found</returns>
+        public int FindIndex(Predicate<T> predicate)
         {
-            var enumerator = enumerable.GetEnumerator();
-            enumerator.MoveNext();
-            yield return enumerator.Current;
+            if (enumerable is List<T> list) return list.FindIndex(predicate);
 
-            while (enumerator.MoveNext())
+            var index = 0;
+            foreach (var item in enumerable)
             {
-                yield return newElementFactory();
-                yield return enumerator.Current;
+                if (predicate(item)) return index;
+                index++;
             }
+
+            return -1;
         }
     }
 
@@ -57,13 +65,13 @@ public static class EnumerableExtensions
     {
         /// <summary>
         /// Converts an ObservableValue that contains a list to an INotifyCollectionChanged list,
-        /// using a <see cref="SourcedObservableCollection{T}"/> to compute a minimal set of collection change actions
+        /// using a <see cref="SourcedObservableList{T}"/> to compute a minimal set of collection change actions
         /// </summary>
         /// <param name="comparer">The equality comparer used to compute collection changed actions</param>
         /// <returns></returns>
-        public IReadOnlyObservableCollection<T> ToObservableCollection(IEqualityComparer<T>? comparer = null)
+        public IReadOnlyObservableList<T> ToObservableList(IEqualityComparer<T>? comparer = null)
         {
-            SourcedObservableCollection<T> output = new(observableEnumerable.Value, comparer);
+            SourcedObservableList<T> output = new(observableEnumerable.Value, comparer);
 
             observableEnumerable.CovariantOnChanged += (_, _) =>
             {

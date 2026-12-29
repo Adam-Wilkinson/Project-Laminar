@@ -1,97 +1,74 @@
-using System.Collections.Specialized;
-using Laminar.Contracts.Base;
 using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.DataManagement;
-using Laminar.Domain.Notification.Collections;
+using Laminar.Domain.Notifications;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Storage.FileExplorer.UserActions;
 using static Laminar.Domain.DataManagement.DataLocations;
 
 namespace Laminar.Implementation.Storage.FileExplorer;
 
-internal class FileBrowser : IFileBrowser, IDisposable
+internal class FileBrowser(
+    IUserActionManager actionManager, 
+    IFileSystemGraph graph, 
+    IFileSystemCommandService commandService,
+    IFileSystem fileSystem) : IFileBrowser, IDisposable
 {
-    private static readonly FileSystemPath DefaultRootFolder = RoamingDataFolder.ChildPath("Default");
-    
-    private readonly IUserActionManager _actionManager;
-    private readonly IFileSystem _fileSystem;
-    private readonly FileBrowserActionDependencies _actionDependencies;
-    private readonly IPersistentValue<List<FileSystemPath>> _rootFolderPaths;
-    
-    public FileBrowser(
-        IUserActionManager actionManager,
-        IFileSystemGraph graph,
-        IFileSystemCommandService commandService,
-        IPersistentDataManager dataManager,
-        IFileSystem fileSystem,
-        IExceptionHandler exceptionHandler)
-    {
-        _actionManager = actionManager;
-        _fileSystem = fileSystem;
+    private readonly IRootFolderHandle _recyclingBinHandle = graph.CreateRootFolder(new RecyclingBinDefinition());
 
-        _rootFolderPaths = dataManager
-            .GetDataStore(DataStoreKey.PersistentData)
-            ["FileBrowser"].GetOrCreateCollection<IPersistentDictionary>()
-            ["RootFolders"].GetValueOrInitialize<List<FileSystemPath>>([DefaultRootFolder]);
-
-        foreach (var path in _rootFolderPaths.Value)
+    public IUserActionScope ActionScope => field ??= actionManager
+        .GetScope(IFileBrowser.ActionScopeKey, new StorageActionSimplifier())
+        .AddContextDependency(new FileBrowserActionDependencies
         {
-            if (!fileSystem.Exists(path) && path != DefaultRootFolder)
-            {
-                exceptionHandler.OnException(new DirectoryNotFoundException($"The root folder at '{path}' could not be found on disk"));
-                continue;
-            }
-            
-            graph.Roots.AddRoot(path);
-        }
-
-        RootFolders = graph.Roots;
-        RootFolders.CollectionChanged += OnRootsChanged;
-
-        _actionDependencies = new()
-        {
-            FileSystem = _fileSystem,
+            FileSystem = fileSystem,
             Graph = graph,
             CommandService = commandService,
-        };
-        
-        actionManager.RegisterSimplifier(new StorageActionSimplifier(_actionDependencies));
-    }
-
-    public IReadOnlyObservableCollection<IFileSystemRootFolder> RootFolders { get; }
-
-    public Task<IUserActionResult> RemoveRootFolder(FileSystemPath rootFolderPath) 
-        => _actionManager.ExecuteAction(new RemoveRootFolderAction(rootFolderPath, false, _actionDependencies));
-
-    public Task<IUserActionResult> AddRootFolder(FileSystemPath newRootFolderPath) 
-        => _actionManager.ExecuteAction(new AddRootFolderAction(newRootFolderPath, _actionDependencies));
-
-    public Task<IUserActionResult> Add(string itemName, IFileSystemFolder parent, int indexInParent, FileSystemItemType type)
-        => _actionManager.ExecuteAction(new AddStorageItemAction(itemName, parent, indexInParent, type, _actionDependencies));
-
-    public Task<IUserActionResult> Move(IFileSystemItem itemToMove, IFileSystemFolder destinationFolder, int destinationIndex) 
-        => _actionManager.ExecuteAction(new MoveStorageItemAction(itemToMove, destinationFolder, destinationIndex, _actionDependencies));
-
-    public Task<IUserActionResult> Delete(IFileSystemItem itemToDelete) 
-        => _actionManager.ExecuteAction(new DeleteStorageItemAction(itemToDelete, _actionDependencies));
-
-    public Task<IUserActionResult> Rename(IFileSystemItem itemToRename, string newName) 
-        => _actionManager.ExecuteAction(new RenameStorageItemAction(newName, itemToRename, _actionDependencies));
-
-    public bool OpenInSystemFileBrowser(IFileSystemItem item) => _fileSystem.OpenInSystemFileBrowser(item.Path);
+            RecyclingBin = _recyclingBinHandle.Folder
+        });
     
-    private void OnRootsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    public Task<UserActionResult> Add(string itemName, IFileSystemFolder parent, int indexInParent, FileSystemItemType type)
+        => ActionScope.ExecuteAction(new AddStorageItemAction(itemName, parent, indexInParent, type));
+
+    public Task<UserActionResult> Move(IFileSystemItem itemToMove, IFileSystemFolder destinationFolder, int destinationIndex) 
+        => ActionScope.ExecuteAction(new MoveStorageItemAction(itemToMove, destinationFolder, destinationIndex));
+
+    public Task<UserActionResult> Delete(IFileSystemItem itemToDelete)
+        => ActionScope.ExecuteAction(itemToDelete is IDeleteActionOverride actionOverride
+            ? actionOverride.DeleteUserAction
+            : new MoveToRecyclingBinAction(itemToDelete));
+
+    public Task<UserActionResult> Rename(IFileSystemItem itemToRename, string newName) 
+        => ActionScope.ExecuteAction(new RenameStorageItemAction(newName, itemToRename));
+
+    public bool OpenInSystemFileBrowser(IFileSystemItem item) => fileSystem.OpenInSystemFileBrowser(item.Path);
+
+    private class RecyclingBinDefinition : IFileSystemFolderDefinition
     {
-        _rootFolderPaths.Value = RootFolders.Select(x => x.Path).ToList();
+        public FileSystemPath Path => LocalDataFolder.ChildPath("Recycling Bin");
+
+        public IPersistentDictionary? Data => null;
+
+        public IUserAction DeleteAction => new DeleteRecyclingBinAction();
+
+        public InitializationFlags InitializationFlags => InitializationFlags.CreateIfMissing;
+        
+        public INotifications? AdditionalNotifications => null;
+        
+        public ModificationDecision OnRenamed(FileSystemPath newPath) => ModificationDecision.Cancel;
+
+        public FileSystemItemStatus DefaultStatus => FileSystemItemStatus.Deleted;
+
+        private class DeleteRecyclingBinAction : IUserAction
+        {
+            public Task<IUserActionExecutionOutcome> Execute(IActionContext context) =>
+                Task.FromResult(IUserActionExecutionOutcome.Error(new Exception("Cannot delete the recycling bin")));
+        }
     }
-    
+
     public void Dispose()
     {
-        RootFolders.CollectionChanged -= OnRootsChanged;
-        GC.SuppressFinalize(this);
+        _recyclingBinHandle.Dispose();
     }
 }

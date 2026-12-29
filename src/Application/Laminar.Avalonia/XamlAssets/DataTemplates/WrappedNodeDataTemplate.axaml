@@ -9,7 +9,8 @@
                     xmlns:sam="using:Laminar.Avalonia.SelectAndMove"
                     xmlns:s="using:Laminar.Avalonia.Settings"
                     xmlns:m="using:Laminar.Avalonia.Markup"
-                    xmlns:init="using:Laminar.Avalonia.InitializationTargets">
+                    xmlns:init="using:Laminar.Avalonia.InitializationTargets"
+                    xmlns:n="using:Laminar.Domain.Notifications">
     
     <sys:Double x:Key="NodeHeaderHeight">40</sys:Double>
     
@@ -67,12 +68,12 @@
         </Panel>
     </DataTemplate>
     
-    <DataTemplate DataType="scr:IWrappedNode" x:Key="WrappedNodeDataTemplate">
+    <DataTemplate DataType="scr:INodeContainer" x:Key="WrappedNodeDataTemplate">
         <Panel Name="NodeRoot" ClipToBounds="False"
                Background="{DynamicResource {x:Static init:ColorInitialization.LaminarNonForegroundKey}}">
             
             <t:ToolMenu.ContextToolbox>
-                <t:Toolbox NameKey="Node" x:DataType="scr:IWrappedNode">
+                <t:Toolbox NameKey="Node" x:DataType="scr:INodeContainer">
                     <StaticResource ResourceKey="Tools.ScriptEditor.NodeTools.ToggleExpanded"/>
                 </t:Toolbox>
             </t:ToolMenu.ContextToolbox>
@@ -81,6 +82,7 @@
                     Background="{DynamicResource {x:Static init:ColorInitialization.LaminarNonForegroundKey}}"
                     VerticalAlignment="Top"
                     Classes.IsSelected="{Binding $parent[sam:SelectAndMoveItem].IsSelected, TargetNullValue={x:False}}"
+                    Classes.IsError="{Binding Notifications.MaximumSeverity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static n:NotificationSeverity.Error}}"
                     ClipToBounds="False"
                     BorderThickness="3">
                 <DockPanel Name="ConnectorOffsetTarget" 
@@ -96,11 +98,17 @@
                                 Width="30"
                                 VerticalAlignment="Center"
                                 HorizontalAlignment="Left"
-                                IsVisible="{Binding $parent.((scr:IWrappedNode)DataContext)?.Rows, Converter={StaticResource HasValueConverter}, TargetNullValue={x:False}}"
+                                IsVisible="{Binding $parent.((scr:INodeContainer)DataContext)?.Rows, Converter={StaticResource HasValueConverter}, TargetNullValue={x:False}}"
                                 DataContext="{Binding 
                                     Converter={StaticResource ToolInstancer},
                                     ConverterParameter={StaticResource Tools.ScriptEditor.NodeTools.ToggleExpanded}}"
                                 Theme="{StaticResource ToolButton}"/>
+                        
+                        <c:NotificationDisplay DisplayedSeverity="{Binding Notifications.MaximumSeverity}"
+                                               Notifications="{Binding Notifications, Converter={StaticResource MapListConverter}, ConverterParameter={StaticResource LocalizeNotificationConverter}}"
+                                               Margin="0,0,5,0"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"/>
                     </Panel>
                     <ItemsControl ItemsSource="{Binding Rows}"
                                   Background="{DynamicResource {x:Static init:ColorInitialization.LaminarNonForegroundKey}}"
@@ -167,6 +175,10 @@
                 
                 <Style Selector="Border#MainPanelBorder">
                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static init:ColorInitialization.LaminarNonForegroundKey}}"/>
+                    
+                    <Style Selector="^.IsError">
+                        <Setter Property="BorderBrush" Value="{DynamicResource LaminarError}"/>
+                    </Style>
                     
                     <Style Selector="^.IsSelected">
                         <Setter Property="BorderBrush" Value="Gray"/>

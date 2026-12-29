@@ -11,4 +11,6 @@ public class FileBrowserActionDependencies
     public required IFileSystemGraph Graph { get; init; }
     
     public required IFileSystemCommandService CommandService { get; init; }
+
+    public required IFileSystemFolder RecyclingBin { get; init; }
 }

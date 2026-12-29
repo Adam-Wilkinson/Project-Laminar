@@ -16,7 +16,7 @@ public class FileSystemSynchronizerTests
             var mutationComputer = Substitute.For<IFileSystemMutationComputer>();
             var sut = CreateSynchronizer(mutationComputer: mutationComputer);
 
-            var fileSystemEvent = FileSystemEvent.Created(MockFactory.CreatePath());
+            var fileSystemEvent = FileSystemEvent.Created(FileSystemMockFactory.CreatePath());
 
             sut.OnFileSystemEvent(fileSystemEvent);
 
@@ -29,7 +29,7 @@ public class FileSystemSynchronizerTests
         [Fact]
         public void ShouldApplyComputedMutations()
         {
-            var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Creation, null, MockFactory.CreatePath());
+            var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Creation, null, FileSystemMockFactory.CreatePath());
 
             var mutationComputer = Substitute.For<IFileSystemMutationComputer>();
             mutationComputer
@@ -58,7 +58,7 @@ public class FileSystemSynchronizerTests
         [Fact]
         public void ShouldComputeDiscrepanciesForTargetFolders()
         {
-            var folder = MockFactory.CreateFolder();
+            var folder = FileSystemMockFactory.CreateFolder();
             var discrepancyComputer = Substitute.For<IFileSystemDiscrepancyComputer>();
 
             var sut = CreateSynchronizer(discrepancyComputer: discrepancyComputer);
@@ -76,7 +76,7 @@ public class FileSystemSynchronizerTests
 
             var sut = CreateSynchronizer(mutationComputer: mutationComputer, discrepancyComputer: discrepancyComputer);
 
-            sut.ReconcileAndReset([MockFactory.CreateFolder()]);
+            sut.ReconcileAndReset([FileSystemMockFactory.CreateFolder()]);
 
             mutationComputer.DidNotReceive().AddEvent(Arg.Any<FileSystemEvent>());
         }
@@ -84,7 +84,7 @@ public class FileSystemSynchronizerTests
         [Fact]
         public void ShouldReconcileDifferencesWhenIncrementalSyncFails()
         {
-            var discrepancy = FileSystemEvent.Created(MockFactory.CreatePath());
+            var discrepancy = FileSystemEvent.Created(FileSystemMockFactory.CreatePath());
 
             var discrepancyComputer = Substitute.For<IFileSystemDiscrepancyComputer>();
             discrepancyComputer
@@ -104,7 +104,7 @@ public class FileSystemSynchronizerTests
                 discrepancyComputer: discrepancyComputer,
                 graphMutationApplier: graphMutationApplier);
 
-            sut.ReconcileAndReset([MockFactory.CreateFolder()]);
+            sut.ReconcileAndReset([FileSystemMockFactory.CreateFolder()]);
 
             mutationComputer.Received(1).AddEvent(discrepancy);
 
@@ -114,8 +114,8 @@ public class FileSystemSynchronizerTests
         [Fact]
         public void ShouldRefreshFolderWhenFallbackFails()
         {
-            var folder = MockFactory.CreateFolder();
-            var discrepancy = FileSystemEvent.Created(MockFactory.CreatePath());
+            var folder = FileSystemMockFactory.CreateFolder();
+            var discrepancy = FileSystemEvent.Created(FileSystemMockFactory.CreatePath());
 
             var discrepancyComputer = Substitute.For<IFileSystemDiscrepancyComputer>();
             discrepancyComputer
@@ -135,11 +135,11 @@ public class FileSystemSynchronizerTests
         public void ShouldLogWarningWhenUsingDifferenceFallback()
         {
             var logger = Substitute.For<ILogger<FileSystemSynchronizer>>();
-            var folder = MockFactory.CreateFolder();
+            var folder = FileSystemMockFactory.CreateFolder();
 
             var discrepancyComputer = Substitute.For<IFileSystemDiscrepancyComputer>();
             discrepancyComputer.ComputeFolderDiscrepancies(folder)
-                .Returns([FileSystemEvent.Created(MockFactory.CreatePath())]);
+                .Returns([FileSystemEvent.Created(FileSystemMockFactory.CreatePath())]);
 
             var sut = CreateSynchronizer(
                 discrepancyComputer: discrepancyComputer,

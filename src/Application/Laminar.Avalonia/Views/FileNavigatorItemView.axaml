@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:Laminar.Avalonia.ViewModels"
+             xmlns:vms="using:Laminar.Avalonia.ViewModels.Services"
              xmlns:c="using:Laminar.Avalonia.Controls"
              xmlns:t="using:Laminar.Avalonia.ToolSystem"
              xmlns:fe="using:Laminar.Contracts.Storage.FileExplorer"
@@ -10,7 +11,8 @@
              x:Class="Laminar.Avalonia.Views.FileNavigatorItemView"
              x:DataType="vm:FileNavigatorItemViewModel"
              t:ToolMenu.QuickAccessKey="{Binding Type.ItemTypeName, 
-             Converter={StaticResource ToStringConverter}}">
+             Converter={StaticResource ToStringConverter}}"
+             vms:FocusedWorkspaceManager.FocusWorkspace="{Binding Workspace}">
     
     <UserControl.Resources>
         <ResourceDictionary>
@@ -61,11 +63,13 @@
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
         </ItemsControl>
-        <c:EditableLabel Name="ItemNameLabel"
+        <c:EditableLabel DockPanel.Dock="Left" 
+                         Name="ItemNameLabel"
                          VerticalAlignment="Center"
                          Text="{Binding Name, Mode=TwoWay}"
                          DisallowedChars="{x:Static vm:FileNavigatorItemViewModel.InvalidFileNameChars}"
                          IsBeingEdited="{Binding NameBeingSet, Mode=TwoWay}"
                          Padding="3"/>
+        <c:NotificationDisplay HorizontalAlignment="Left" Padding="2" DisplayedSeverity="{Binding CoreItem?.Notifications}"/>
     </DockPanel>
 </UserControl>

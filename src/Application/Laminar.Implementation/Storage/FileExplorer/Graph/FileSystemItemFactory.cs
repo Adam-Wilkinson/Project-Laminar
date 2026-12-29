@@ -1,7 +1,6 @@
 using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.PersistentData;
-using Laminar.Domain.ValueObjects;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laminar.Implementation.Storage.FileExplorer.Graph;
@@ -14,21 +13,32 @@ internal sealed class FileSystemItemFactory(IServiceProvider provider, IEncodabl
 
     public IFileSystemFolder CreateFolder(IFileSystemFolder parent, string name) 
         => CreateFolderInternal(parent, CreatePersistentData(name, true));
-    
-    public IFileSystemRootFolder CreateRootFolder(FileSystemPath path) 
-        => ActivatorUtilities.CreateInstance<FileSystemRootFolder>(provider, path, CreatePersistentData(path.NameAndExtension, true));
-    
-    public IFileSystemItem CreateFromPersistentData(IFileSystemFolder parent, IPersistentDictionary persistentDictionary) 
-        => persistentDictionary[IFileSystemItemFactory.PersistenceIsFolderKey].GetValue<bool>().Value
+
+    public IRootFolderHandle CreateRootFolder(IFileSystemFolderDefinition definition)
+    {
+        var newFolderData = CreatePersistentData(definition.Path.NameAndExtension, true, definition.Data);
+        return new RootFolderHandle(ActivatorUtilities.CreateInstance<FileSystemRootFolder>(provider, definition, newFolderData));
+    }
+
+    public IFileSystemItem CreateFromPersistentData(IFileSystemFolder parent, IPersistentDictionary persistentDictionary)
+    {
+        if (!persistentDictionary[IFileSystemItemFactory.PersistenceIsFolderKey].GetValue<bool>()
+                .TryGetResult(out var result, out var error))
+        {
+            throw new InvalidOperationException("This storage item has not stored if it is a folder", error);
+        }
+
+        return result.Value
             ? CreateFolderInternal(parent, persistentDictionary)
             : CreateFileInternal(parent, persistentDictionary);
+    }
 
-    private IPersistentDictionary CreatePersistentData(string nameAndExtension, bool isFolder)
+    private IPersistentDictionary CreatePersistentData(string nameAndExtension, bool isFolder, IPersistentDictionary? existingData = null)
     {
-        var newPersistentData = dataFactory.GetEncodableData<IPersistentDictionary>();
-        newPersistentData[IFileSystemItemFactory.PersistenceNameKey].GetValueOrInitialize(nameAndExtension);
-        newPersistentData[IFileSystemItemFactory.PersistenceIsFolderKey].GetValueOrInitialize(isFolder);
-        return newPersistentData;
+        existingData ??= dataFactory.GetEncodableData<IPersistentDictionary>();
+        existingData[IFileSystemItemFactory.PersistenceNameKey].GetValueOrInitialize(nameAndExtension);
+        existingData[IFileSystemItemFactory.PersistenceIsFolderKey].GetValueOrInitialize(isFolder);
+        return existingData;
     }
     
     private FileSystemFolder CreateFolderInternal(IFileSystemFolder parent, IPersistentDictionary persistentDictionary)
@@ -36,4 +46,14 @@ internal sealed class FileSystemItemFactory(IServiceProvider provider, IEncodabl
     
     private FileSystemFile CreateFileInternal(IFileSystemFolder parent, IPersistentDictionary persistentDictionary)
         =>  ActivatorUtilities.CreateInstance<FileSystemFile>(provider, parent, persistentDictionary);
+
+    private class RootFolderHandle(FileSystemRootFolder folder) : IRootFolderHandle
+    {
+        public IFileSystemFolder Folder { get; } = folder;
+        
+        public void Dispose()
+        {
+            folder.Dispose();
+        }
+    }
 }

@@ -23,7 +23,7 @@ public class ToolSerializer(TopLevel topLevel, IPersistentDataManager persistent
     public void OnApplicationBuilt()
     {
         topLevel.GetResourceObservable(QuickAccessExtension.QuickAccessRepositoryKey)
-            .Subscribe(new Domain.Notification.Value.AnonymousObserver<object?>(x =>
+            .Subscribe(new Domain.Observables.Value.AnonymousObserver<object?>(x =>
         {
             if (x is QuickAccessRepository dictionary)
             {
@@ -31,7 +31,7 @@ public class ToolSerializer(TopLevel topLevel, IPersistentDataManager persistent
             }
         }));
         
-        topLevel.GetResourceObservable(Tool.ToolRootKey).Subscribe(new Domain.Notification.Value.AnonymousObserver<object?>(x =>
+        topLevel.GetResourceObservable(Tool.ToolRootKey).Subscribe(new Domain.Observables.Value.AnonymousObserver<object?>(x =>
         {
             if (x is Tool tool && !_initialized)
             {
@@ -80,7 +80,7 @@ public class ToolSerializer(TopLevel topLevel, IPersistentDataManager persistent
 
         persistentQuickAccess.Value.PropertyChanged += PersistentQuickAccessOnPropertyChanged;
 
-        persistentQuickAccess.OnChanged += (_, e) =>
+        persistentQuickAccess.Changed += (_, e) =>
         {
             e.OldValue.PropertyChanged -= PersistentQuickAccessOnPropertyChanged;
             e.NewValue.PropertyChanged += PersistentQuickAccessOnPropertyChanged;

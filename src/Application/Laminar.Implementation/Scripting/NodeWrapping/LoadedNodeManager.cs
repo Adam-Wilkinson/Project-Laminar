@@ -1,24 +1,34 @@
-﻿using Laminar.Contracts.Base.PluginLoading;
-using Laminar.Contracts.Scripting.NodeWrapping;
+﻿using Laminar.Contracts.Scripting.NodeWrapping;
+using Laminar.Contracts.Storage.PersistentData;
+using Laminar.Contracts.Workspaces;
 using Laminar.Domain;
-using Laminar.PluginFramework.NodeSystem;
 
 namespace Laminar.Implementation.Scripting.NodeWrapping;
 
-public class LoadedNodeManager : ILoadedNodeManager
+public class LoadedNodeManager(IWorkspace host, INodeFactory nodeFactory) : ILoadedNodeManager
 {
-    private readonly ItemCategory<ILoadedNodeInfo> _writableLoadedNodes = new ("root");
-    private readonly Dictionary<Type, ILoadedNodeInfo> _loadedNodes = [];
+    private readonly ItemCategory<NodeDescriptor> _writableLoadedNodes = new ("root");
+    private readonly Dictionary<NodeDescriptor, ILoadedNodeInfo> _loadedNodeInfos = [];
     
-    public IReadOnlyItemCategory<ILoadedNodeInfo> LoadedNodes => _writableLoadedNodes;
+    public IReadOnlyItemCategory<NodeDescriptor> LoadedNodes => _writableLoadedNodes;
+    
+    public ILoadedNodeInfo? GetInfoFrom(NodeDescriptor nodeDescriptor) => _loadedNodeInfos.TryGetValue(nodeDescriptor, out var info) ? info : null;
 
-    public ILoadedNodeInfo? GetInfoFrom(Type nodeType) => _loadedNodes.GetValueOrDefault(nodeType);
-
-    public void AddNodeToCategory<TNode>(string categoryPath, IRegisteredPlugin pluginHost)
-        where TNode : INode, new()
+    public void AddNodeToCategory(string categoryPath, ILoadedNodeInfo newNodeInfo)
     {
-        var newNodeInfo = new LoadedNodeInfo<TNode>(pluginHost);
-        _loadedNodes.Add(typeof(TNode), newNodeInfo);
-        _writableLoadedNodes.AddItem(newNodeInfo, categoryPath);
+        _loadedNodeInfos.Add(newNodeInfo.NodeDescriptor, newNodeInfo);
+        _writableLoadedNodes.AddItem(newNodeInfo.NodeDescriptor, categoryPath);
     }
+
+    public void RemoveNodeFromCategory(string categoryPath, ILoadedNodeInfo newNodeInfo)
+    {
+        _loadedNodeInfos.Remove(newNodeInfo.NodeDescriptor);
+        _writableLoadedNodes.RemoveItem(newNodeInfo.NodeDescriptor, categoryPath);
+    }
+
+    public INodeContainer CreateNode(IPersistentDictionary persistentDictionary)
+        => nodeFactory.FromPersistentData(persistentDictionary, host);
+
+    public INodeContainer CreateNode(NodeDescriptor nodeDescriptor)
+        => nodeFactory.FromDescriptor(nodeDescriptor, host);
 }

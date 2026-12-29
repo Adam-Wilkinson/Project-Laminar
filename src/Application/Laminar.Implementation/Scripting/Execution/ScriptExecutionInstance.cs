@@ -1,30 +1,25 @@
-﻿using Laminar.Contracts.Scripting;
-using Laminar.Contracts.Scripting.Connection;
+﻿using Laminar.Contracts.Base;
+using Laminar.Contracts.Scripting;
 using Laminar.Contracts.Scripting.Execution;
-using Laminar.Contracts.Scripting.NodeWrapping;
-using Laminar.Domain.Notification.Collections;
-using Laminar.Domain.ValueObjects;
 using Laminar.PluginFramework.NodeSystem;
 
 namespace Laminar.Implementation.Scripting.Execution;
 
-internal class ScriptExecutionInstance : IScriptExecutionInstance
+internal sealed class ScriptExecutionInstance : IScriptExecutionInstance
 {
-    private readonly INodeTree _nodeTree;
+    private readonly Dictionary<ExecutionContextIdentity, IConditionalExecutionBranch[]> _calculatedBranches = [];
+    private readonly INodeGraph _nodeGraph;
     private readonly IExecutionOrderFinder _orderFinder;
-    private readonly CompositeDisposable _nodeTreeSubscriptions;
-    
-    private bool _isDisposed;
+    private readonly IExceptionHandler _exceptionHandler;
 
-    public ScriptExecutionInstance(INodeTree nodeTree, IExecutionOrderFinder orderFinder)
+    public ScriptExecutionInstance(INodeGraph nodeGraph, 
+        IExecutionOrderFinder orderFinder, 
+        IExceptionHandler exceptionHandler)
     {
-        _nodeTree = nodeTree;
+        _nodeGraph = nodeGraph;
         _orderFinder = orderFinder;
-
-        _nodeTreeSubscriptions =
-            new CompositeDisposable(
-                _nodeTree.Connections.SubscribeForEach(OnConnectionAdded, OnConnectionRemoved),
-                _nodeTree.Nodes.SubscribeForEach(OnNodeAdded, OnNodeRemoved));
+        _exceptionHandler = exceptionHandler;
+        _nodeGraph.Changed += NodeGraphOnChanged;
     }
 
     public ScriptState State { get; private set; } = ScriptState.Active;
@@ -32,9 +27,7 @@ internal class ScriptExecutionInstance : IScriptExecutionInstance
     public bool IsShownInUI { get; set; } = true;
 
     public void TriggerNotification(LaminarExecutionContext context)
-    {
-        if (_isDisposed) return;
-        
+    {        
         State = ScriptState.Running;
 
         if (IsShownInUI)
@@ -42,49 +35,46 @@ internal class ScriptExecutionInstance : IScriptExecutionInstance
             context = context with { ExecutionFlags = context.ExecutionFlags | UiUpdateExecutionFlag.Value };
         }
 
-        ReadOnlySpan<IConditionalExecutionBranch> iter = new(_orderFinder.GetExecutionBranchesFrom(context, _nodeTree));
+        if (context.ExecutionSource is null)
+        {
+            throw new InvalidOperationException("Cannot execute from unknown source");
+        }
+        
+        var contextIdentity = new ExecutionContextIdentity(context.ExecutionSource, context.ExecutionFlags);
+        if (!_calculatedBranches.TryGetValue(contextIdentity, out var branches))
+        {
+            branches = _orderFinder.ComputeExecutionBranchesFrom(context, _nodeGraph);
+            _calculatedBranches[contextIdentity] = branches;
+        }
+        
+        ReadOnlySpan<IConditionalExecutionBranch> iter = new(branches);
 
         if (iter.Length == 1)
         {
-            iter[0].Execute(context);
-        }
-        else
-        {
-            for (int i = 0; i < iter.Length; i++)
-            {
-                iter[i].Execute(context);
-            }
-        }
-    }
-
-    public void Dispose()
-    {
-        if (_isDisposed) return;
-        _isDisposed = true;
-        _nodeTreeSubscriptions.Dispose();
-    }
-
-    private static void OnNodeRemoved(IWrappedNode node) => node.UserChangedValueNotificationClient = null;
-
-    private void OnNodeAdded(IWrappedNode node)
-    {
-        if (node.UserChangedValueNotificationClient is not null)
-        {
-            throw new InvalidOperationException($"The node {node} appears to already have an execution instance. Changing the instance without proper disposable will likely result in an error");
+            if (iter[0].Execute(context).Exception is not { } exception) return;
+            _exceptionHandler.OnException(exception);
+            return;
         }
         
-        node.UserChangedValueNotificationClient = this;
+        // ReSharper disable once ForCanBeConvertedToForeach
+        for (int i = 0; i < iter.Length; i++)
+        {
+            if (iter[i].Execute(context).Exception is not { } exception) continue;
+            _exceptionHandler.OnException(exception);
+            break;
+        }
+    }
+    
+    public void Dispose()
+    {
+         _nodeGraph.Changed -= NodeGraphOnChanged;
+         _calculatedBranches.Clear();
     }
 
-    private static void OnConnectionRemoved(IConnection connection)
+    private void NodeGraphOnChanged(object? sender, EventArgs e)
     {
-        connection.InputConnector.OnDisconnectedFrom(connection.OutputConnector);
-        connection.OutputConnector.OnDisconnectedFrom(connection.InputConnector);
+        _calculatedBranches.Clear();
     }
-
-    private static void OnConnectionAdded(IConnection connection)
-    {
-        connection.InputConnector.OnConnectedTo(connection.OutputConnector);
-        connection.OutputConnector.OnConnectedTo(connection.InputConnector);
-    }
+    
+    private record struct ExecutionContextIdentity(object Source, ExecutionFlags Flags);
 }

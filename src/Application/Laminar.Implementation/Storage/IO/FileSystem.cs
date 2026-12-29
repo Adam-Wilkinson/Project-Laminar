@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Runtime.InteropServices;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Domain.ValueObjects;
@@ -21,7 +22,10 @@ internal partial class FileSystem(ILogger<IFileSystem> fileSystemLogger, ILogger
     
     public string GetExtension(FileSystemPath path) 
         => IsDirectory(path) ? "" : Path.GetExtension(path.ToString());
-    
+
+    public Task ExtractZipToDirectoryAsync(Stream zipStream, FileSystemPath path, CancellationToken cancellationToken = default)
+        => ZipFile.ExtractToDirectoryAsync(zipStream, path, cancellationToken);
+
     public void Delete(FileSystemPath path) 
     {
         if (IsDirectory(path))
@@ -36,6 +40,9 @@ internal partial class FileSystem(ILogger<IFileSystem> fileSystemLogger, ILogger
 
     public IEnumerable<FileSystemPath> EnumerateChildren(FileSystemPath path) 
         => Directory.GetFileSystemEntries(path.ToString()).Select(x => new FileSystemPath(x));
+    
+    public IEnumerable<FileSystemPath> EnumerateChildren(FileSystemPath path, string filter) 
+        => Directory.GetFileSystemEntries(path.ToString(), filter).Select(x => new FileSystemPath(x));
     
     public void Move(FileSystemPath sourcePath, FileSystemPath destPath) 
     {
@@ -92,6 +99,8 @@ internal partial class FileSystem(ILogger<IFileSystem> fileSystemLogger, ILogger
 
     public Task<byte[]> ReadBytesAsync(FileSystemPath path, CancellationToken cancellationToken = default) 
         => File.ReadAllBytesAsync(path.ToString(), cancellationToken);
+
+    public Stream OpenRead(FileSystemPath path) => File.OpenRead(path);
 
     public byte[] ReadBytes(FileSystemPath path) => File.ReadAllBytes(path.ToString());
 

@@ -11,27 +11,20 @@ public class CompoundAction(IEnumerable<IUserAction> actions) : IUserAction
     }
 
     public IReadOnlyList<IUserAction> Actions => _actions;
-
-    public bool CanExecute => _actions.All(x => x.CanExecute);
-
-    public async Task<IUserActionResult> Execute()
+    
+    public async Task<IUserActionExecutionOutcome> Execute(IActionContext context)
     {
-        if (_actions.Any(userAction => !userAction.CanExecute))
-        {
-            return IUserActionResult.Ineffectual();
-        }
-        
         var executedUndoActions = new Stack<IUserAction>();
 
         foreach (var userAction in _actions)
         {
-            var result = await userAction.Execute();
+            var result = await userAction.Execute(context);
 
             if (result is not UserActionSuccess success)
             {
                 while (executedUndoActions.Count > 0)
                 {
-                    await executedUndoActions.Pop().Execute();
+                    await executedUndoActions.Pop().Execute(context);
                 }
 
                 return result;
@@ -40,6 +33,6 @@ public class CompoundAction(IEnumerable<IUserAction> actions) : IUserAction
             executedUndoActions.Push(success.InverseAction);
         }
 
-        return IUserActionResult.Success(new CompoundAction(executedUndoActions));
+        return IUserActionExecutionOutcome.Success(new CompoundAction(executedUndoActions));
     }
 }

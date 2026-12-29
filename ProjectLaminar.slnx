@@ -18,9 +18,11 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Bootstrapping/Bootstrapping.csproj" />
+    <Project Path="src/DotnetHelper/DotnetHelper.csproj" />
   </Folder>
   <Folder Name="/src/Application/">
     <File Path="src/Application/Laminar.Avalonia/Lang/Resources.resx" />
+    <Project Path="src/Application/Laminar.Avalonia.Translations/Laminar.Avalonia.Translations.csproj" />
     <Project Path="src/Application/Laminar.Avalonia/Laminar.Avalonia.csproj" />
     <Project Path="src/Application/Laminar.Contracts/Laminar.Contracts.csproj" />
     <Project Path="src/Application/Laminar.Domain/Laminar.Domain.csproj" />
@@ -30,7 +32,11 @@
     <File Path="src/PluginFramework/Directory.Build.props" />
     <File Path="src/PluginFramework/Directory.Build.targets" />
     <File Path="src/PluginFramework/version.json" />
+    <File Path="src\PluginFramework\manifest.schema.json" />
+    <File Path="src\PluginFramework\plugin.schema.json" />
+    <Project Path="src/PluginFramework/Laminar.PluginFramework.CLI/Laminar.PluginFramework.CLI.csproj" />
     <Project Path="src/PluginFramework/Laminar.PluginFramework.Core/Laminar.PluginFramework.Core.csproj" />
+    <Project Path="src/PluginFramework/Laminar.PluginFramework.Json/Laminar.PluginFramework.Json.csproj" />
     <Project Path="src/PluginFramework/Laminar.PluginFramework.SourceGeneration/Laminar.PluginFramework.SourceGeneration.csproj" />
     <Project Path="src/PluginFramework/Laminar.PluginFramework.Version/Laminar.PluginFramework.Version.csproj" />
     <Project Path="src/PluginFramework/Laminar.PluginFramework/Laminar.PluginFramework.csproj" />
@@ -48,6 +54,8 @@
     <Project Path="tests/Application/Laminar.Implementation.UnitTests/Laminar.Implementation.UnitTests.csproj" />
   </Folder>
   <Folder Name="/tests/PluginFramework/">
+    <Project Path="tests/PluginFramework/Laminar.PluginFramework.Core.UnitTests/Laminar.PluginFramework.Core.UnitTests.csproj" />
+    <Project Path="tests/PluginFramework/Laminar.PluginFramework.Json.UnitTests/Laminar.PluginFramework.Json.UnitTests.csproj" />
     <Project Path="tests/PluginFramework/Laminar.PluginFramework.UnitTests/Laminar.PluginFramework.UnitTests.csproj" />
   </Folder>
 </Solution>

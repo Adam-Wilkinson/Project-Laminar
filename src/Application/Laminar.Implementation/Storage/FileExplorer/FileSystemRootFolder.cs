@@ -1,42 +1,66 @@
+using Laminar.Contracts.Base.ActionSystem;
+using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Storage.FileExplorer.Graph;
 using Laminar.Contracts.Storage.FileExplorer.Synchronization;
 using Laminar.Contracts.Storage.IO;
 using Laminar.Contracts.Storage.PersistentData;
 using Laminar.Domain.ValueObjects;
 using Laminar.Implementation.Storage.FileExplorer.Graph;
-using Laminar.Implementation.Storage.PersistentData;
 
 namespace Laminar.Implementation.Storage.FileExplorer;
 
-internal class FileSystemRootFolder : FileSystemFolder, IMutableFileSystemRootFolder
+internal class FileSystemRootFolder : FileSystemFolder, IDeleteActionOverride, IDisposable
 {
-    private const string InfoFileName = ".laminar.data";
-    private readonly IFileSystem _fileSystem;
     private readonly IFileSystemMonitor _fileSystemMonitor;
-    private readonly IDataOnDisk<IPersistentDictionary> _persistentData;
+    private readonly IFileSystemFolderDefinition _definition;
     
-    private FileSystemPath _path;
-    private IDisposable _currentMonitor;
+    private IDisposable? _currentMonitor;
     private bool _isDisposed;
-    
+
     public FileSystemRootFolder(
-        FileSystemPath path, 
+        IFileSystemFolderDefinition definition,
         IPersistentDictionary persistentData,
         IFileSystem fileSystem,
-        IPersistentDataManager persistentDataManager,
         IFileSystemMonitor monitor,
         IFileSystemGraph graph) 
         : base(persistentData, fileSystem, graph)
     {
-        _path = path;
-        _fileSystem = fileSystem;
+        _definition = definition;
         _fileSystemMonitor = monitor;
-        _persistentData = persistentDataManager.GetDataOnDisk(path.ChildPath(InfoFileName), new JsonPersistentDataTranscoder(null!), persistentData);
-        _currentMonitor = monitor.StartMonitoring(this, [ _persistentData.Location ]);
+
+        if (definition.InitializationFlags.HasFlag(InitializationFlags.CreateIfMissing) && !fileSystem.Exists(_definition.Path))
+        {
+            fileSystem.CreateDirectory(_definition.Path);
+        }
+        
+        if (definition.DefaultStatus != FileSystemItemStatus.ItemMissing)
+        {
+            _currentMonitor = monitor.StartMonitoring(this);
+        }
+        
+        if (definition.AdditionalNotifications is { } additionalNotifications)
+        {
+            NotificationManager.AddChild(additionalNotifications);
+        }
+        
         Refresh();
     }
 
-    public override FileSystemPath Path => _path;
+    public override FileSystemPath Path => _definition.Path;
+
+    protected override void OnStatusChanged(FileSystemItemStatus newStatus)
+    {
+        base.OnStatusChanged(newStatus);
+        if (newStatus == FileSystemItemStatus.ItemMissing)
+        {
+            _currentMonitor?.Dispose();
+            _currentMonitor = null;
+        }
+        else if (_currentMonitor is null)
+        {
+            _currentMonitor = _fileSystemMonitor.StartMonitoring(this);
+        }
+    }
 
     public override void SetNameInternal(FileSystemGraph.MutationToken _, string newNameWithExtension)
     {
@@ -45,27 +69,29 @@ internal class FileSystemRootFolder : FileSystemFolder, IMutableFileSystemRootFo
         if (Path.Parent is not { } parentPath) 
             throw new InvalidOperationException();
 
-        _path = parentPath.ChildPath(newNameWithExtension);
-        PersistentStorage[IFileSystemItemFactory.PersistenceNameKey].GetValue<string>().Value = newNameWithExtension;
+        var newPath = parentPath.ChildPath(newNameWithExtension);
 
-        _persistentData.Location = _path.ChildPath(InfoFileName);
-        _currentMonitor.Dispose();
-        _currentMonitor = _fileSystemMonitor.StartMonitoring(this, [ _persistentData.Location ]);
+        if (_definition.OnRenamed(newPath) is not ModificationDecision.Proceed)
+            return;
+        
+        Name.Value = newNameWithExtension;
+
+        if (_currentMonitor is not null)
+        {
+            _currentMonitor?.Dispose();
+            _currentMonitor = _fileSystemMonitor.StartMonitoring(this);   
+        }
+        
         OnPropertyChanged(nameof(Path));
     }
 
-    public void OnRemoved(FileSystemGraph.MutationToken _, bool cleanupInfoFiles)
+    public void Dispose()
     {
         if (_isDisposed) return;
         _isDisposed = true;
-        _currentMonitor.Dispose();
-        _persistentData.Dispose();
-        
-        if (cleanupInfoFiles)
-        {
-            _fileSystem.Delete(_persistentData.Location);
-        }
-        
-        OnDeleted();
+        _currentMonitor?.Dispose();
+        _currentMonitor = null;
     }
+
+    public IUserAction DeleteUserAction => _definition.DeleteAction;
 }

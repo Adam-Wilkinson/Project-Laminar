@@ -13,10 +13,10 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldMoveItemWhenNewParentExists()
         {
-            var oldPath = MockFactory.CreatePath();
-            var newPath = MockFactory.CreatePath();
-            var item = MockFactory.CreateItem(oldPath);
-            var newParent = MockFactory.CreateFolder(oldPath.Parent);
+            var oldPath = FileSystemMockFactory.CreatePath();
+            var newPath = FileSystemMockFactory.CreatePath();
+            var item = FileSystemMockFactory.CreateItem(oldPath);
+            var newParent = FileSystemMockFactory.CreateFolder(oldPath.Parent);
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Move, oldPath, newPath);
 
             var repository = CreateRepository();
@@ -44,9 +44,9 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldNotMoveItemWhenNewParentCannotBeFound()
         {
-            var oldPath = MockFactory.CreatePath();
-            var newPath = MockFactory.CreatePath();
-            var item = MockFactory.CreateItem();
+            var oldPath = FileSystemMockFactory.CreatePath();
+            var newPath = FileSystemMockFactory.CreatePath();
+            var item = FileSystemMockFactory.CreateItem();
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Move, oldPath, newPath);
 
             var repository = CreateRepository();
@@ -70,10 +70,10 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldNotMoveItemWhenAlreadyInNewParentContents()
         {
-            var oldPath = MockFactory.CreatePath();
-            var newPath = MockFactory.CreatePath();
-            var item = MockFactory.CreateItem();
-            var newParent = MockFactory.CreateFolder(contents: [item]);
+            var oldPath = FileSystemMockFactory.CreatePath();
+            var newPath = FileSystemMockFactory.CreatePath();
+            var item = FileSystemMockFactory.CreateItem();
+            var newParent = FileSystemMockFactory.CreateFolder(contents: [item]);
 
             var mutation = new FileSystemGraphMutation(
                 FileSystemGraphMutationType.Move,
@@ -108,8 +108,8 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldAddFolderWhenPathIsDirectory()
         {
-            var newPath = MockFactory.CreatePath();
-            var parent = MockFactory.CreateFolder();
+            var newPath = FileSystemMockFactory.CreatePath();
+            var parent = FileSystemMockFactory.CreateFolder();
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Creation, null, newPath);
 
             var repository = CreateRepository();
@@ -134,8 +134,8 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldAddFileWhenPathIsNotDirectory()
         {
-            var newPath = MockFactory.CreatePath();
-            var parent = MockFactory.CreateFolder();
+            var newPath = FileSystemMockFactory.CreatePath();
+            var parent = FileSystemMockFactory.CreateFolder();
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Creation, null, newPath);
 
             var repository = CreateRepository();
@@ -160,7 +160,7 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldNotCreateWhenParentCannotBeFound()
         {
-            var newPath = MockFactory.CreatePath();
+            var newPath = FileSystemMockFactory.CreatePath();
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Creation, null, newPath);
 
             var repository = CreateRepository();
@@ -180,9 +180,9 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldNotCreateWhenItemAlreadyExists()
         {
-            var newPath = MockFactory.CreatePath();
-            var existingItem = MockFactory.CreateItem(newPath);
-            var parent = MockFactory.CreateFolder(contents: [existingItem]);
+            var newPath = FileSystemMockFactory.CreatePath();
+            var existingItem = FileSystemMockFactory.CreateItem(newPath);
+            var parent = FileSystemMockFactory.CreateFolder(contents: [existingItem]);
 
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Creation, null, newPath);
 
@@ -209,8 +209,8 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldRemoveExistingItem()
         {
-            var oldPath = MockFactory.CreatePath();
-            var item = MockFactory.CreateItem();
+            var oldPath = FileSystemMockFactory.CreatePath();
+            var item = FileSystemMockFactory.CreateItem();
 
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Deletion, oldPath, null);
 
@@ -233,7 +233,7 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldIgnoreDeletionWhenItemDoesNotExist()
         {
-            var oldPath = MockFactory.CreatePath();
+            var oldPath = FileSystemMockFactory.CreatePath();
 
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Deletion, oldPath, null);
 
@@ -255,9 +255,9 @@ public class GraphMutationApplierTests
         [Fact]
         public void ShouldRenameExistingItem()
         {
-            var oldPath = MockFactory.CreatePath();
-            var newPath = MockFactory.CreatePath();
-            var item = MockFactory.CreateItem();
+            var oldPath = FileSystemMockFactory.CreatePath();
+            var newPath = FileSystemMockFactory.CreatePath();
+            var item = FileSystemMockFactory.CreateItem();
 
             var mutation = new FileSystemGraphMutation(FileSystemGraphMutationType.Rename, oldPath, newPath);
 

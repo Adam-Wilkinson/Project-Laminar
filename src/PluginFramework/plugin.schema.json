@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project: Laminar plugin schema",
+  "description": "The schema required for plugins of Project: Laminar plugins",
+
+  "definitions": {
+    "lang-supported-string": {
+      "type": ["string", "object"]
+    },
+    "frontend": {
+      "type": "string",
+      "enum": ["Avalonia"]
+    },
+    "dependency": {
+      "type": "object",
+      "properties": {
+        "plugin_name": {
+          "type": "string",
+          "description": "The unique identifying name of the plugin"
+        },
+        "plugin_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+          "description": "The version of the plugin"
+        },
+        "frontend_condition": {
+          "$ref": "#/definitions/frontend",
+          "description": "The frontend that must be in use for this dependency to be considered necessary"
+        }
+      },
+      "required": ["plugin_name", "plugin_version"]
+    }
+  },
+
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "title": "The unique identifier of the plugin",
+      "description": "The version number will be appended to this to make the package file name",
+      "pattern": "^[\\w\\s.\\-]+$"
+    },
+    "major-version": {
+      "type": "number",
+      "title": "The major version number",
+      "description": "Typically incremented for significant changes, and always incremented for breaking changes. Semantic versioning is recommended for Project: Laminar plugins"
+    },
+    "minor-version": {
+      "type": "number",
+      "title": "The minor version number",
+      "description": "Incremented when features are added",
+      "default": 0
+    },
+    "patch-version": {
+      "oneOf": [
+        { "const": "auto" },
+        { "type": "number"}
+      ],
+      "title": "The patch version",
+      "description": "This is typically automatically incremented, but you can opt-in to manual patch version support",
+      "default": "auto"
+    },
+    "prerelease-version": {
+      "type": "string",
+      "title": "The prerelease version, used to indicate an unstable release",
+      "description": ""
+    },
+    "user-friendly-name": {
+      "$ref": "#/definitions/lang-supported-string",
+      "title": "The name of the plugin shown to the user"
+    },
+    "description": {
+      "$ref": "#/definitions/lang-supported-string",
+      "title": "A user-friendly description of the plugin"
+    },
+    "supported-platforms": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "Windows",
+          "MacOS",
+          "Linux"
+        ]
+      }
+    },
+    "frontend-dependencies": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "Avalonia"
+        ]
+      }
+    },
+    "plugin_dependencies": {
+      "type": "array",
+      "title": "List of plugins that this plugin depends on",
+      "items": { "$ref": "#/definitions/dependency" }
+    },
+    "output-path": {
+      "type": "string",
+      "title": "The destination path that the built plugin will be output to"
+    }
+  },
+  "required": ["id", "majorVersion", "minorVersion"]
+}

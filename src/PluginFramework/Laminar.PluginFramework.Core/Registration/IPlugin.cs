@@ -10,10 +10,4 @@ public interface IPlugin
     /// </summary>
     /// <param name="host">The plugin host this plugin will be registered with</param>
     void Register(IPluginHost host);
-
-    Platforms Platforms { get; }
-
-    string PluginName { get; }
-
-    string PluginDescription { get; }
 }

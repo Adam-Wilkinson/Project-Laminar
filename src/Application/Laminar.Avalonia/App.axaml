@@ -12,9 +12,11 @@
 				<ResourceInclude Source="XamlAssets/DataTemplates/SettingDataTemplate.axaml"/>
 				<ResourceInclude Source="XamlAssets/DataTemplates/WrappedNodeDataTemplate.axaml"/>
 				<ResourceInclude Source="XamlAssets/DataTemplates/ConnectionDataTemplate.axaml"/>
+				<ResourceInclude Source="XamlAssets/DataTemplates/PluginInfoDataTemplate.axaml"/>
 				<ResourceInclude Source="XamlAssets/Resources/LaminarColorResources.axaml"/>
 				<ResourceInclude Source="XamlAssets/Resources/ToolResources.axaml"/>
 				<ResourceInclude Source="XamlAssets/Resources/SettingsResources.axaml"/>
+				<ResourceInclude Source="XamlAssets/Resources/Icons.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/ToolButtonTheme.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/ToolMenuItemTheme.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/GeometryIconTheme.axaml"/>
@@ -26,6 +28,8 @@
 				<ResourceInclude Source="XamlAssets/Themes/KeyGestureEditorTheme.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/ToolMenuTheme.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/ExpandCollapseChevronTheme.axaml"/>
+				<ResourceInclude Source="XamlAssets/Themes/NotificationDisplayTheme.axaml"/>
+				<ResourceInclude Source="XamlAssets/Themes/ExpandCollapseToggleButtonTheme.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/WindowDecorationsThemes/LinuxWidowDecorationsTheme.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/WindowDecorationsThemes/WindowsWindowDecorationsTheme.axaml"/>
 				<ResourceInclude Source="XamlAssets/Themes/WindowDecorationsThemes/OsxWindowDecorationsTheme.axaml"/>
@@ -54,6 +58,9 @@
 			<conv:ParseBrushConverter x:Key="ParseBrushConverter"/>
 			<conv:HasFlagConverter x:Key="HasFlagConverter"/>
 			<conv:MissingFlagConverter x:Key="MissingFlagConverter"/>
+			<conv:FormatStringConverter x:Key="FormatStringConverter"/>
+			<conv:LocalizeNotificationConverter x:Key="LocalizeNotificationConverter"/>
+			<conv:MapListConverter x:Key="MapListConverter"/>
 			
 			<dd:TreeViewDropAcceptor x:Key="TreeViewDropAcceptor"/>
 			<dd:StackPanelDropAcceptor x:Key="StackPanelDropAcceptor"/>
@@ -68,6 +75,7 @@
 		<StyleInclude Source="XamlAssets/Styles/FontStyles.axaml"/>
 		<StyleInclude Source="XamlAssets/Styles/NoBorderFlyoutStyles.axaml"/>
 		<StyleInclude Source="XamlAssets/Styles/UiLayerStyles.axaml"/>
+		<StyleInclude Source="XamlAssets/Styles/CollapseExpandLayoutTransformStyles.axaml"/>
 	</Application.Styles>
 
 	<Application.DataTemplates>

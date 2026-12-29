@@ -5,97 +5,102 @@
                     xmlns:t="using:Laminar.Avalonia.ToolSystem"
                     xmlns:s="using:Laminar.Avalonia.Settings"
                     xmlns:c="using:Laminar.Avalonia.Controls"
-                    xmlns:lang="using:Laminar.Avalonia.Assets.Lang"
-                    xmlns:shapes="using:Laminar.Avalonia.Shapes"
+                    xmlns:lang="using:Laminar.Avalonia.Translations"
+                    xmlns:e="using:Echoes"
                     xmlns:conv="using:Laminar.Avalonia.Converters"
                     xmlns:fe="using:Laminar.Contracts.Storage.FileExplorer"
                     xmlns:nw="using:Laminar.Contracts.Scripting.NodeWrapping"
-                    xmlns:init="using:Laminar.Avalonia.InitializationTargets">
+                    xmlns:init="using:Laminar.Avalonia.InitializationTargets"
+                    xmlns:primitives="clr-namespace:Laminar.Avalonia.ViewModels.Primitives"
+                    xmlns:contracts="clr-namespace:Laminar.Avalonia.ViewModels.Contracts">
     
     <!-- Edit Menu Tool -->
-    <t:CommandTool NameKey="Copy" x:Key="Tools.Edit.Copy" x:DataType="vms:IClipboardProvider"
+    <t:CommandTool NameKey="Copy" x:Key="Tools.Edit.Copy" x:DataType="contracts:IClipboardProvider"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.Copy}}"
                    Gesture="Ctrl+c"
-                   DefaultIconGeometry="{x:Static shapes:PathData.Copy}"
+                   DefaultIconGeometry="{StaticResource Icon.Copy}"
                    CommandBinding="{Binding CopyToClipboardCommand}"/>
     
-    <t:CommandTool NameKey="Paste" x:Key="Tools.Edit.Paste" x:DataType="vms:IClipboardProvider"
+    <t:CommandTool NameKey="Paste" x:Key="Tools.Edit.Paste" x:DataType="contracts:IClipboardProvider"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.Paste}}"
                    Gesture="Ctrl+v"
-                   DefaultIconGeometry="{x:Static shapes:PathData.Paste}"
+                   DefaultIconGeometry="{StaticResource Icon.Paste}"
                    CommandBinding="{Binding PasteFromClipboardCommand}"/>
     
-    <t:CommandTool NameKey="Cut" x:Key="Tools.Edit.Cut" x:DataType="vms:IClipboardProvider"
+    <t:CommandTool NameKey="Cut" x:Key="Tools.Edit.Cut" x:DataType="contracts:IClipboardProvider"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.Cut}}"
                    Gesture="Ctrl+x"
-                   DefaultIconGeometry="{x:Static shapes:PathData.Cut}"
+                   DefaultIconGeometry="{StaticResource Icon.Cut}"
                    CommandBinding="{Binding CutCommand}"/>
     
-    <t:Toolbox NameKey="{x:Static lang:Resources.Edit}" 
-               x:Key="Tools.Edit" x:DataType="vm:ViewModelBase" 
-               DefaultIconGeometry="{x:Static shapes:PathData.EditIcon}"
+    <t:Toolbox NameKey="Edit" x:Key="Tools.Edit" x:DataType="primitives:ViewModelBase"
+               UserFriendlyName="{e:Translate {x:Static lang:Strings.Edit}}"
+               DefaultIconGeometry="{StaticResource Icon.Edit}"
                Gesture="Ctrl+e">
-        <t:CommandTool NameKey="{x:Static lang:Resources.Undo}" x:DataType="vm:ViewModelBase" 
+        <t:CommandTool NameKey="Undo" x:DataType="contracts:IUndoRedoScope"
+                       UserFriendlyName="{e:Translate {x:Static lang:Strings.Undo}}"
 					   Gesture="Ctrl+z"
-                       DefaultIconGeometry="{x:Static shapes:PathData.UndoIcon}"
-					   CommandBinding="{Binding UndoCommand}"/>
-        <t:CommandTool NameKey="{x:Static lang:Resources.Redo}" x:DataType="vm:ViewModelBase"
+                       DefaultIconGeometry="{StaticResource Icon.Undo}"
+					   CommandBinding="{Binding UndoRedo.UndoCommand}"/>
+        <t:CommandTool NameKey="Redo" x:DataType="contracts:IUndoRedoScope"
+                       UserFriendlyName="{e:Translate {x:Static lang:Strings.Redo}}"
 					   Gesture="Ctrl+y" 
-					   DefaultIconGeometry="{x:Static shapes:PathData.RedoIcon}"
-					   CommandBinding="{Binding RedoCommand}"/>
+					   DefaultIconGeometry="{StaticResource Icon.Redo}"
+					   CommandBinding="{Binding UndoRedo.RedoCommand}"/>
         <StaticResource ResourceKey="Tools.Edit.Copy"/>
         <StaticResource ResourceKey="Tools.Edit.Paste"/>
         <StaticResource ResourceKey="Tools.Edit.Cut"/>
     </t:Toolbox>
     
     <!-- Tool that toggles whether a TreeViewItem is expanded -->
-    <t:PropertySetterTool NameKey="Toggle Expanded" 
-                          x:DataType="vm:ITreeViewItemViewModel" 
+    <t:PropertySetterTool NameKey="Toggle Expanded"
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.ToggleEnabled}}"
+                          x:DataType="contracts:ITreeViewItemViewModel" 
                           x:Key="Tools.ExpandCollapseTreeViewTool"
                           PropertyBinding="{Binding IsExpanded}">
 	    <t:Tool.IconTemplate>
-		    <DataTemplate DataType="vm:ITreeViewItemViewModel">
-			    <Panel>
-				    <t:GeometryIcon Data="{Binding IconGeometry}"
-				                    IsVisible="{Binding IconGeometry, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-				    <c:ExpandCollapseChevron IsExpanded="{Binding IsExpanded}"
-				                             IsVisible="{Binding IconGeometry, Converter={x:Static ObjectConverters.IsNull}}"/>
-			    </Panel>
+		    <DataTemplate DataType="contracts:ITreeViewItemViewModel">
+			    <c:ExpandCollapseChevron IsExpanded="{Binding IsExpanded}"/>
 		    </DataTemplate>
 	    </t:Tool.IconTemplate>
     </t:PropertySetterTool>
     
-    <t:CommandTool x:Key="Tools.FileSystem.StorageItem.Rename" x:DataType="vm:FileNavigatorItemViewModel" 
-                   NameKey="{x:Static lang:Resources.Rename}" 
-                   DefaultIconGeometry="{x:Static shapes:PathData.RenameIcon}"
+    <t:CommandTool NameKey="Rename" x:Key="Tools.FileSystem.StorageItem.Rename" x:DataType="vm:FileNavigatorItemViewModel" 
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.Rename}}"
+                   DefaultIconGeometry="{StaticResource Icon.Rename}"
                    CommandBinding="{Binding RenameCommand}"/>
     
-    <t:Toolbox x:Key="Tools.FileSystem.StorageItem.AddChild" x:DataType="vm:FileNavigatorItemViewModel" 
-               NameKey="{x:Static lang:Resources.AddStorageItem}"
-               DefaultIconGeometry="{x:Static shapes:PathData.AddIcon}"
+    <t:Toolbox NameKey="AddChild" x:Key="Tools.FileSystem.StorageItem.AddChild" x:DataType="vm:FileNavigatorItemViewModel" 
+               UserFriendlyName="{e:Translate {x:Static lang:Strings.AddStorageItem}}"
+               DefaultIconGeometry="{StaticResource Icon.Add}"
                QuickAccess="Folder">
-	    <t:CommandTool NameKey="{x:Static lang:Resources.AddFolder}" 
-	                   DefaultIconGeometry="{x:Static shapes:PathData.FolderIcon}"
+	    <t:CommandTool UserFriendlyName="{e:Translate {x:Static lang:Strings.AddFolder}}"
+	                   NameKey="AddFolder"
+	                   DefaultIconGeometry="{StaticResource Icon.ClosedFolder}"
 	                   CommandBinding="{Binding AddItemCommand}"
 	                   CommandParameter="{x:Static fe:FileSystemItemType.Folder}"/>
-	    <t:CommandTool NameKey="{x:Static lang:Resources.AddScript}" 
-	                   DefaultIconGeometry="{x:Static shapes:PathData.ScriptIcon}"
+	    <t:CommandTool UserFriendlyName="{e:Translate {x:Static lang:Strings.AddScript}}"
+	                   NameKey="AddScript"
+	                   DefaultIconGeometry="{StaticResource Icon.Script}"
 	                   CommandBinding="{Binding AddItemCommand}"
 	                   CommandParameter="{x:Static fe:FileSystemItemType.Script}"/>
     </t:Toolbox>
     
-    <t:CommandTool x:Key="Tools.FileSystem.StorageItem.Delete" x:DataType="vm:FileNavigatorItemViewModel" 
-                   NameKey="{x:Static lang:Resources.Delete}"
-                   DefaultIconGeometry="{x:Static shapes:PathData.DeleteIcon}"
+    <t:CommandTool NameKey="DeleteStorageItem" x:Key="Tools.FileSystem.StorageItem.Delete" x:DataType="vm:FileNavigatorItemViewModel" 
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.DeleteItem}}"
+                   DefaultIconGeometry="{StaticResource Icon.Delete}"
                    CommandBinding="{Binding DeleteCommand}">
 	    <t:Tool.DescriptionBinding>
 		    <MultiBinding Converter="{StaticResource SwitchConverter}">
 			    <Binding Path="Type"/>
-			    <Binding Source="{x:Static lang:Resources.DeleteFolder}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Folder}"/>
-			    <Binding Source="{x:Static lang:Resources.DeleteScript}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Script}"/>
+			    <Binding Path="Value^" Source="{x:Static lang:Strings.DeleteFolder}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Folder}"/>
+			    <Binding Path="Value^" Source="{x:Static lang:Strings.DeleteScript}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Script}"/>
 		    </MultiBinding>
 	    </t:Tool.DescriptionBinding>
     </t:CommandTool>
     
-    <t:PropertySetterTool x:Key="Tools.FileSystem.StorageItem.ToggleEnabled" x:DataType="vm:FileNavigatorItemViewModel" 
-                          NameKey="{x:Static lang:Resources.ToggleEnabled}"
+    <t:PropertySetterTool NameKey="ToggleEnabled" x:Key="Tools.FileSystem.StorageItem.ToggleEnabled" x:DataType="vm:FileNavigatorItemViewModel" 
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.ToggleEnabled}}"
                           Gesture="Alt+E"
                           PropertyBinding="{Binding IsEnabled}"
                           CanChangeValueBinding="{Binding CanChangeIsEnabled}"
@@ -106,10 +111,10 @@
 				    <Binding Path="CoreItem?.IsEnabled"/>
 				    <Binding Path="Type" Converter="{StaticResource ToStringConverter}"/>
 			    </MultiBinding>
-			    <conv:SwitchItemBinding SwitchKey="Is Enabled: True, Item Type: Folder" Source="{x:Static lang:Resources.DisableFolder}"/>
-			    <conv:SwitchItemBinding SwitchKey="Is Enabled: True, Item Type: Script" Source="{x:Static lang:Resources.DisableScript}"/>
-			    <conv:SwitchItemBinding SwitchKey="Is Enabled: False, Item Type: Folder" Source="{x:Static lang:Resources.EnableFolder}"/>
-			    <conv:SwitchItemBinding SwitchKey="Is Enabled: False, Item Type: Script" Source="{x:Static lang:Resources.EnableScript}"/>
+			    <conv:SwitchItemBinding Path="Value^" SwitchKey="Is Enabled: True, Item Type: Folder" Source="{x:Static lang:Strings.DisableFolder}"/>
+			    <conv:SwitchItemBinding Path="Value^" SwitchKey="Is Enabled: True, Item Type: Script" Source="{x:Static lang:Strings.DisableScript}"/>
+			    <conv:SwitchItemBinding Path="Value^" SwitchKey="Is Enabled: False, Item Type: Folder" Source="{x:Static lang:Strings.EnableFolder}"/>
+			    <conv:SwitchItemBinding Path="Value^" SwitchKey="Is Enabled: False, Item Type: Script" Source="{x:Static lang:Strings.EnableScript}"/>
 		    </MultiBinding>
 	    </t:Tool.DescriptionBinding>
 	    <t:Tool.IconTemplate>
@@ -119,27 +124,28 @@
 	    </t:Tool.IconTemplate>
     </t:PropertySetterTool>
     
-    <t:CommandTool x:Key="Tools.FileSystem.StorageItem.OpenInFileBrowser" x:DataType="vm:FileNavigatorItemViewModel" 
-                   NameKey="OpenInFileBrowser"
+    <t:CommandTool NameKey="OpenInFileBrowser" x:Key="Tools.FileSystem.StorageItem.OpenInFileBrowser" x:DataType="vm:FileNavigatorItemViewModel" 
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.OpenInFileBrowser}}"
                    CommandBinding="{Binding OpenInSystemFileBrowserCommand}"
-                   DefaultIconGeometry="{x:Static shapes:PathData.OpenExternalIcon}"
+                   DefaultIconGeometry="{StaticResource Icon.OpenExternal}"
                    QuickAccess="Folder"/>
     
-    <t:CommandTool x:Key="Tools.FileSystem.StorageItem.Open" x:DataType="vm:FileNavigatorItemViewModel"
-                   NameKey="Open"
+    <t:CommandTool NameKey="Open" x:Key="Tools.FileSystem.StorageItem.Open" x:DataType="vm:FileNavigatorItemViewModel"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.OpenFile}}"
                    CommandBinding="{Binding OpenCommand}"
-                   DefaultIconGeometry="{x:Static shapes:PathData.RightFacingArrow}"
+                   DefaultIconGeometry="{StaticResource Icon.RightFacingArrow}"
                    QuickAccess="Script"/>
     
     <!-- File Navigator Tool -->
     <t:Toolbox x:Key="Tools.FileSystem.StorageItem" 
-               NameKey="{x:Static lang:Resources.StorageItemTools}" 
+               NameKey="StorageItemTools"
+               UserFriendlyName="{e:Translate {x:Static lang:Strings.StorageItemTools}}"
                x:DataType="vm:FileNavigatorItemViewModel">
 	    <t:Tool.DescriptionBinding>
 		    <MultiBinding Converter="{StaticResource SwitchConverter}">
 			    <Binding Path="Type"/>
-			    <Binding Source="{x:Static lang:Resources.FolderTools}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Folder}"/>
-			    <Binding Source="{x:Static lang:Resources.ScriptTools}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Script}"/>
+			    <Binding Path="Value^" Source="{x:Static lang:Strings.FolderTools}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Folder}"/>
+			    <Binding Path="Value^" Source="{x:Static lang:Strings.ScriptTools}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Script}"/>
 		    </MultiBinding>
 	    </t:Tool.DescriptionBinding>
 	    <t:Tool.IconTemplate>
@@ -148,8 +154,8 @@
 	                <PathIcon.Data>
 		                <MultiBinding Converter="{StaticResource SwitchConverter}">
 			                <Binding Path="Type"/>
-			                <Binding Source="{x:Static shapes:PathData.FolderIcon}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Folder}"/>
-			                <Binding Source="{x:Static shapes:PathData.ScriptIcon}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Script}"/>
+			                <Binding Source="{StaticResource Icon.ClosedFolder}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Folder}"/>
+			                <Binding Source="{StaticResource Icon.Script}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static fe:FileSystemItemType.Script}"/>
 		                </MultiBinding>
 	                </PathIcon.Data>
                 </PathIcon>
@@ -164,39 +170,41 @@
 		<StaticResource ResourceKey="Tools.FileSystem.StorageItem.Open"/>
     </t:Toolbox>
     
-    <t:CommandTool x:Key="Tools.FileSystem.Browser.Refresh" x:DataType="vm:FileNavigatorViewModel" NameKey="Refresh" 
+    <t:CommandTool NameKey="Refresh" x:Key="Tools.FileSystem.Browser.Refresh" x:DataType="vm:FileNavigatorViewModel"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.Refresh}}"
                    CommandBinding="{Binding RefreshCommand}"
-                   DefaultIconGeometry="{x:Static shapes:PathData.RefreshIcon}"/>
+                   DefaultIconGeometry="{StaticResource Icon.Refresh}"/>
     
-    <t:CommandTool x:Key="Tools.FileSystem.Browser.AddRootFolder" x:DataType="vm:FileNavigatorViewModel" 
-                   NameKey="Add root folder" 
-                   CommandBinding="{Binding AddRootFolderCommand}"
-                   DefaultIconGeometry="{x:Static shapes:PathData.AddIcon}"/>
+    <t:CommandTool NameKey="AddWorkspace" x:Key="AddWorkspace" x:DataType="vm:FileNavigatorViewModel" 
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.AddRootFolder}}"
+                   CommandBinding="{Binding AddWorkspaceCommand}"
+                   DefaultIconGeometry="{StaticResource Icon.Add}"/>
     
-    <t:Toolbox NameKey="Browser" DefaultIconGeometry="{x:Static shapes:PathData.FileNavigatorIcon}"
-               x:Key="Tools.FileSystem.Browser" 
-               x:DataType="vm:FileNavigatorViewModel">
+    <t:Toolbox NameKey="Browser" x:Key="Tools.FileSystem.Browser" x:DataType="vm:FileNavigatorViewModel"
+               UserFriendlyName="{e:Translate {x:Static lang:Strings.BrowserTools}}"
+               DefaultIconGeometry="{StaticResource Icon.FileNavigator}">
 	    <StaticResource ResourceKey="Tools.FileSystem.Browser.Refresh"/>
-	    <StaticResource ResourceKey="Tools.FileSystem.Browser.AddRootFolder"/>
+	    <StaticResource ResourceKey="AddWorkspace"/>
     </t:Toolbox>
     
-    <t:Toolbox NameKey="{x:Static lang:Resources.FileNavigatorTools}" x:Key="Tools.FileSystem"
-               DefaultIconGeometry="{x:Static shapes:PathData.FileNavigatorIcon}">
+    <t:Toolbox NameKey="FileNavigator" x:Key="Tools.FileSystem"
+               UserFriendlyName="{e:Translate {x:Static lang:Strings.FileNavigatorTools}}"
+               DefaultIconGeometry="{StaticResource Icon.FileNavigator}">
         <StaticResource ResourceKey="Tools.FileSystem.StorageItem"/>
         <StaticResource ResourceKey="Tools.FileSystem.Browser"/>
     </t:Toolbox>
     
     <!-- Window Tools -->
-    <t:PropertySetterTool NameKey="{x:Static lang:Resources.ToggleSidebar}" x:Key="Tools.Window.ToggleSidebar" 
-                          x:DataType="vm:MainWindowViewModel"
+    <t:PropertySetterTool NameKey="ToggleSidebar" x:Key="Tools.Window.ToggleSidebar" x:DataType="vm:MainWindowViewModel"
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.ToggleSidebar}}"
                           Gesture="Ctrl+B"
                           PropertyBinding="{Binding SidebarExpanded}"
                           CanChangeValueBinding="{Binding !SettingsOpen}">
 	    <t:Tool.DescriptionBinding>
 		    <MultiBinding Converter="{StaticResource SwitchConverter}">
 			    <Binding Path="SidebarExpanded"/>
-			    <Binding Source="{x:Static lang:Resources.CloseSidebar}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:True}"/>
-			    <Binding Source="{x:Static lang:Resources.ExpandSidebar}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:False}"/>
+			    <Binding Path="Value^" Source="{x:Static lang:Strings.CloseSidebar}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:True}"/>
+			    <Binding Path="Value^" Source="{x:Static lang:Strings.ExpandSidebar}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:False}"/>
 		    </MultiBinding>
 	    </t:Tool.DescriptionBinding>
 	    <t:Tool.IconTemplate>
@@ -270,15 +278,15 @@
         </t:Tool.IconTemplate>
     </t:PropertySetterTool>
     
-    <t:PropertySetterTool NameKey="{x:Static lang:Resources.ToggleSettingsMenu}" x:Key="Tools.Window.ToggleSettings"
-                          x:DataType="vm:MainWindowViewModel"
+    <t:PropertySetterTool NameKey="ToggleSettings" x:Key="Tools.Window.ToggleSettings" x:DataType="vm:MainWindowViewModel"
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.ToggleSettingsMenu}}"
                           Gesture="Ctrl+Alt+S"
                           PropertyBinding="{Binding SettingsOpen}">
 	    <t:Tool.DescriptionBinding>
-		    <MultiBinding Converter="{StaticResource SwitchConverter}" ConverterParameter="{Binding SettingsOpen}">
+		    <MultiBinding Converter="{StaticResource SwitchConverter}">
 			    <Binding Path="SettingsOpen"/>
-			    <Binding Source="{x:Static lang:Resources.CloseSettingsMenu}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:True}"/>
-			    <Binding Source="{x:Static lang:Resources.OpenSettingsMenu}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:False}"/>
+			    <conv:SwitchItemBinding SwitchKey="{x:True}" Path="Value^" Source="{x:Static lang:Strings.CloseSettingsMenu}"/>
+			    <conv:SwitchItemBinding SwitchKey="{x:False}" Path="Value^" Source="{x:Static lang:Strings.OpenSettingsMenu}"/>
 		    </MultiBinding>
 	    </t:Tool.DescriptionBinding>
 	    <t:Tool.IconTemplate>
@@ -286,10 +294,10 @@
 				<Panel Classes.SettingsOpen="{Binding SettingsOpen}"
 				       VerticalAlignment="Stretch"
 				       Classes="TagIsPointerOver">
-					<shapes:SettingsCog Classes="SettingsCog" Width="19" Height="19" 
+					<c:SettingsCog Classes="SettingsCog" Width="19" Height="19" 
 					                    SpokeDepth="4.5" SpokeCount="8" 
 					                    Stroke="{DynamicResource {x:Static init:ColorInitialization.LaminarForegroundKey}}" StrokeThickness="1.5"/>
-					<Border Classes="SettingsArrowRotater">
+					<Border Classes="SettingsArrowRotater">	
 						<Path Classes="SettingsArrow" Data="M 0 0 L 3 1 L 6 0" Height="20" Width="17"
 						      Stroke="{DynamicResource {x:Static init:ColorInitialization.LaminarForegroundKey}}" VerticalAlignment="Stretch" 
 						      ClipToBounds="False" HorizontalAlignment="Stretch" StrokeThickness="1.5"/>
@@ -365,15 +373,15 @@
 	    <StaticResource ResourceKey="Tools.Window.ToggleSidebar"/>
     </t:Toolbox>
     
-    
-    <t:PropertySetterTool x:Key="Tools.ToolTools.ChangeKeybinding" NameKey="Change Keybinding"
-                          x:DataType="t:ToolInstance"
+    <t:PropertySetterTool NameKey="ChangeKeybinding" x:Key="Tools.ToolTools.ChangeKeybinding" x:DataType="t:ToolInstance"
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.ChangeKeybinding}}"
                           Gesture="Ctrl+Shift+B"
                           PropertyBinding="{Binding Tool.Gesture}"/>
     
-    <t:CommandTool x:Key="Tools.ToolTools.ToggleQuickAccess" NameKey="Toggle quick access" x:DataType="t:Tool" 
+    <t:CommandTool NameKey="ToggleQuickAccess" x:Key="Tools.ToolTools.ToggleQuickAccess" x:DataType="t:Tool"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.ToggleQuickAccess}}"
                    CommandBinding="{Binding ToggleQuickAccessKeyCommand}" 
-                   DefaultIconGeometry="{x:Static shapes:PathData.AddIcon}"/>
+                   DefaultIconGeometry="{StaticResource Icon.Add}"/>
     
     <t:Toolbox x:Key="Tools.ToolTools">
 	    <StaticResource ResourceKey="Tools.ToolTools.ChangeKeybinding"/>
@@ -381,45 +389,106 @@
     </t:Toolbox>
     
     
-    <t:CommandTool x:Key="Tools.Settings.ResetSettingTool" 
-            x:DataType="s:Setting" 
-            Gesture="r"
-            NameKey="Reset Setting" 
-            CommandBinding="{Binding ResetCommand}"
-            DefaultIconGeometry="{x:Static shapes:PathData.ResetIcon}"/>
+    <!-- ============== -->
+    <!-- SETTINGS TOOLS -->
+    <!-- ============== -->
     
-    <t:PropertySetterTool x:Key="Tools.Settings.ChangeSettingTool" 
-                          x:DataType="s:Setting" 
+    <t:CommandTool NameKey="RefreshPlugins" x:Key="Tools.Settings.PluginTools.RefreshPlugins" x:DataType="vm:PluginPageViewModel"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.Refresh}}"
+                   CommandBinding="{Binding  RefreshCommand}"
+                   Gesture="F5"
+                   DefaultIconGeometry="{StaticResource Icon.Refresh}"/>
+    
+    <t:PropertySetterTool NameKey="ShowPluginSources" x:Key="Tools.Settings.PluginTools.ShowPluginSources" x:DataType="vm:PluginPageViewModel"
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.ShowPluginSources}}"
+                          PropertyBinding="{Binding SourcesShown}"
+                          Gesture="Alt+s"
+                          DefaultIconGeometry="{StaticResource Icon.Library}">
+	    <t:PropertySetterTool.DescriptionBinding>
+		    <MultiBinding Converter="{StaticResource SwitchConverter}">
+			    <Binding Path="SourcesShown"/>
+			    <conv:SwitchItemBinding SwitchKey="{x:True}" Path="Value^" Source="{x:Static lang:Strings.HidePluginSources}"/>
+			    <conv:SwitchItemBinding SwitchKey="{x:False}" Path="Value^" Source="{x:Static lang:Strings.ShowPluginSources}"/>
+		    </MultiBinding>
+	    </t:PropertySetterTool.DescriptionBinding>
+    </t:PropertySetterTool>
+    
+    <t:CommandTool NameKey="SetVersion" x:Key="Tools.Settings.PluginTools.SetVersion" x:DataType="contracts:ISetVersion"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.SetPluginVersion}}"
+                   CommandBinding="{Binding SetVersionCommand}"
+                   DescriptionBinding="{Binding SetVersionDescription^}">
+	    <t:Tool.IconTemplate>
+		    <DataTemplate x:DataType="contracts:ISetVersion">
+			    <t:GeometryIcon>
+				    <t:GeometryIcon.Data>
+					    <MultiBinding Converter="{StaticResource SwitchConverter}">
+						    <Binding Path="SetVersionType"/>
+						    <Binding Source="{StaticResource Icon.Upgrade}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static primitives:RelativeVersionState.Upgrade}"/>
+						    <Binding Source="{StaticResource Icon.Downgrade}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static primitives:RelativeVersionState.Downgrade}"/>
+						    <Binding Source="{StaticResource Icon.SetGrade}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static primitives:RelativeVersionState.SetVersion}"/>
+						    <Binding Source="{StaticResource Icon.Download}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static primitives:RelativeVersionState.Install}"/>
+						    <Binding Source="{StaticResource Icon.CheckUnderlined}" Converter="{StaticResource SwitchItemConverter}" ConverterParameter="{x:Static primitives:RelativeVersionState.Equal}"/>
+					    </MultiBinding>
+				    </t:GeometryIcon.Data>
+			    </t:GeometryIcon>
+		    </DataTemplate>
+	    </t:Tool.IconTemplate>
+    </t:CommandTool>
+    
+    <t:CommandTool NameKey="UninstallPlugin" x:Key="Tools.Settings.PluginTools.Uninstall" x:DataType="contracts:IUninstallable"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.Uninstall}}"
+                   CommandBinding="{Binding UninstallCommand}"
+                   DefaultIconGeometry="{StaticResource Icon.Delete}"/>
+    
+    <t:Toolbox x:Key="Tools.Settings.PluginTools">
+	    <StaticResource ResourceKey="Tools.Settings.PluginTools.RefreshPlugins"/>
+	    <StaticResource ResourceKey="Tools.Settings.PluginTools.ShowPluginSources"/>
+	    <StaticResource ResourceKey="Tools.Settings.PluginTools.SetVersion"/>
+	    <StaticResource ResourceKey="Tools.Settings.PluginTools.Uninstall"/>
+    </t:Toolbox>
+    
+    <t:CommandTool NameKey="ResetSetting" x:Key="Tools.Settings.ResetSettingTool" x:DataType="s:Setting"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.ResetSetting}}"
+                   Gesture="r"
+                   CommandBinding="{Binding ResetCommand}"
+                   DefaultIconGeometry="{StaticResource Icon.Reset}"/>
+    
+    <t:PropertySetterTool NameKey="SetSetting" x:Key="Tools.Settings.ChangeSettingTool" x:DataType="s:Setting"
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.SetSetting}}"
                           Gesture="Ctrl+Shift+S" 
-                          NameKey="Set Setting Value" 
                           PropertyBinding="{Binding}"/>
     
     <t:Toolbox x:Key="Tools.Settings" NameKey="Settings Tools">
 	    <StaticResource ResourceKey="Tools.Settings.ResetSettingTool"/>
 	    <StaticResource ResourceKey="Tools.Settings.ChangeSettingTool"/>
+	    <StaticResource ResourceKey="Tools.Settings.PluginTools"/>
     </t:Toolbox>
     
-    <t:CommandTool x:Key="Tools.ScriptEditor.DeleteSelection" x:DataType="vm:ScriptEditorViewModel"
-                   Gesture="Delete"
-                   NameKey="Delete"
-                   CommandBinding="{Binding DeleteSelectionCommand}"
-                   DefaultIconGeometry="{x:Static shapes:PathData.DeleteIcon}"/>
+    <!-- =============== -->
+    <!-- SCRIPTING TOOLS -->
+    <!-- =============== -->
     
-    <t:PropertySetterTool x:Key="Tools.ScriptEditor.NodeTools.ToggleExpanded" x:DataType="nw:IWrappedNode"
-                          NameKey="Toggle Expanded"
+    <t:CommandTool NameKey="Delete" x:Key="Tools.ScriptEditor.DeleteSelection" x:DataType="vm:ScriptEditorViewModel"
+                   UserFriendlyName="{e:Translate {x:Static lang:Strings.DeleteNode}}"
+                   Gesture="Delete"
+                   CommandBinding="{Binding DeleteSelectionCommand}"
+                   DefaultIconGeometry="{StaticResource Icon.Delete}"/>
+    
+    <t:PropertySetterTool NameKey="ToggleNodeExpanded" x:Key="Tools.ScriptEditor.NodeTools.ToggleExpanded" x:DataType="nw:INodeContainer"
+                          UserFriendlyName="{e:Translate {x:Static lang:Strings.ToggleNodeExpanded}}"
                           PropertyBinding="{Binding IsCollapsed.Value}">
 	    <t:PropertySetterTool.IconTemplate>
-		    <DataTemplate x:DataType="nw:IWrappedNode">
+		    <DataTemplate x:DataType="nw:INodeContainer">
 			    <c:ExpandCollapseChevron IsExpanded="{Binding !IsCollapsed.Value}"/>
 		    </DataTemplate>
 	    </t:PropertySetterTool.IconTemplate>
     </t:PropertySetterTool>
     
-	<t:Toolbox x:Key="Tools.ScriptEditor.NodeTools" NameKey="Node Tools">
+	<t:Toolbox NameKey="NodeTools" x:Key="Tools.ScriptEditor.NodeTools">
 		<StaticResource ResourceKey="Tools.ScriptEditor.NodeTools.ToggleExpanded"/>
 	</t:Toolbox>
     
-    <t:Toolbox x:Key="Tools.ScriptEditor" x:DataType="vm:ScriptEditorViewModel" NameKey="Script Editor Tools">
+    <t:Toolbox NameKey="ScriptEditorTools" x:Key="Tools.ScriptEditor" x:DataType="vm:ScriptEditorViewModel">
 	    <StaticResource ResourceKey="Tools.ScriptEditor.DeleteSelection"/>
 	    <StaticResource ResourceKey="Tools.ScriptEditor.NodeTools"/>
     </t:Toolbox>

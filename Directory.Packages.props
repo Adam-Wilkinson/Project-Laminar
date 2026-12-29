@@ -1,5 +1,5 @@
 <Project>
-  <Import Project=".nuget.local/PluginFramework.Version.props" Condition="Exists('.nuget.local/PluginFramework.Version.props')" />
+  <Import Project=".nuget.local/Laminar.PluginFramework.Version.props" Condition="Exists('.nuget.local/Laminar.PluginFramework.Version.props')" />
   <PropertyGroup>
     <PluginFrameworkVersion Condition="'$(PluginFrameworkVersion)' == ''">
       0.1.9-alpha.gb754ee1e62
@@ -9,17 +9,26 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Avalonia" Version="12.1.0" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.0" />
-    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.1.0" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.0" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.0" />
+    <PackageVersion Include="Avalonia" Version="12.1.3" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.1.3" />
+    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.1.3" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.3" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.3" />
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="FluentAssertions" Version="8.10.0" />
-    <PackageVersion Include="HanumanInstitute.MvvmDialogs" Version="2.3.0" />
-    <PackageVersion Include="HanumanInstitute.MvvmDialogs.Avalonia" Version="2.3.0" />
+    <PackageVersion Include="Corvus.Json.CodeGeneration" Version="5.6.1" />
+    <PackageVersion Include="Corvus.Json.SourceGenerator" Version="5.6.1" />
+    <PackageVersion Include="Corvus.Json.Validator" Version="5.6.1" />
+    <PackageVersion Include="Corvus.Text.Json" Version="5.6.1" />
+    <PackageVersion Include="Corvus.Text.Json.CodeGeneration" Version="5.6.1" />
+    <PackageVersion Include="Corvus.Text.Json.SourceGenerator" Version="5.6.1" />
+    <PackageVersion Include="Echoes" Version="0.5.0" />
+    <PackageVersion Include="Echoes.Avalonia" Version="0.5.0" />
+    <PackageVersion Include="Echoes.Generator" Version="0.5.0" />
+    <PackageVersion Include="FluentAssertions" Version="8.11.0" />
+    <PackageVersion Include="HanumanInstitute.MvvmDialogs" Version="2.4.0" />
+    <PackageVersion Include="HanumanInstitute.MvvmDialogs.Avalonia" Version="2.4.0" />
     <PackageVersion Include="HanumanInstitute.MvvmDialogs.Avalonia.MessageBox" Version="2.2.0" />
     <PackageVersion Include="Laminar.Avalonia.AdjustableStackPanel" Version="1.4.0" />
     <PackageVersion Include="Laminar.Avalonia.SelectAndMove" Version="3.0.34-rc" />
@@ -29,18 +38,19 @@
     <PackageVersion Include="MessageBox.Avalonia" Version="3.3.1.1" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.6.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.6.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.9" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.9" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageVersion Include="Nerdbank.GitVersioning" Version="3.9.50" />
-    <PackageVersion Include="NSubstitute" Version="6.0.0" />
+    <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Serilog" Version="4.4.0" />
     <PackageVersion Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageVersion Include="Serilog.Sinks.Debug" Version="3.0.0" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="System.CommandLine" Version="2.0.12" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.0" />
   </ItemGroup>
 </Project>

@@ -2,35 +2,44 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Laminar.Avalonia.DragDrop;
+using Laminar.Avalonia.ViewModels.Contracts;
+using Laminar.Avalonia.ViewModels.Primitives;
 using Laminar.Avalonia.ViewModels.Services;
 using Laminar.Contracts.Storage.FileExplorer;
-using Laminar.Domain.Notification.Collections;
+using Laminar.Contracts.Workspaces;
+using Laminar.Domain.Observables.Collections;
 using Laminar.Domain.ValueObjects;
 using Point = Avalonia.Point;
+using UndoRedoHandler = Laminar.Avalonia.ViewModels.Contracts.UndoRedoHandler;
 
 namespace Laminar.Avalonia.ViewModels;
 
 public partial class FileNavigatorViewModel(
     IOpenFileService openFileService,
+    IWorkspaceManager workspaceManager,
     IFileBrowser fileBrowser,
     DialogService dialogService,
-    Func<IFileSystemItem, FileNavigatorItemViewModel> fileNavigatorItemViewModelFactory)
-    : DropTargetViewModel
+    Func<FileSystemItemType, FileNavigatorItemViewModel> fileNavigatorItemViewModelFactory)
+    : ViewModelBase, IUndoRedoScope, IDropTarget
 {
     private static readonly TimeSpan ExpandHoveredOverFolderDelay = new(0, 0, 0, 0, 500);
 
     private FileNavigatorItemViewModel? _proposedHoveredItem;
     private (FileNavigatorItemViewModel moveItem, int moveIndex)? _currentHoverMove;
 
-    public IReadOnlyObservableCollection<FileNavigatorItemViewModel> RootFiles { get; set; } = 
-        fileBrowser.RootFolders.ObservableMap(x =>
+    public IReadOnlyObservableList<FileNavigatorItemViewModel> RootFiles { get; set; } = 
+        workspaceManager.Workspaces.ObservableMap(x =>
         {
-            var result = fileNavigatorItemViewModelFactory(x);
+            var result = fileNavigatorItemViewModelFactory(FileSystemItemType.Folder);
+            result.Workspace = x;
+            result.CoreItem = x.RootFolder;
             result.OpenFileService = openFileService;
             result.IsExpanded = true;
             return result;
         });
-    
+
+    public UndoRedoHandler UndoRedo { get; } = new(fileBrowser.ActionScope);
+
     [RelayCommand]
     private void Refresh()
     {
@@ -41,14 +50,14 @@ public partial class FileNavigatorViewModel(
     }
 
     [RelayCommand]
-    private async Task AddRootFolder()
+    private async Task AddWorkspace()
     {
         FileSystemPath? possibleFolder = await dialogService.PromptForFolder(WellKnownFolder.Documents);
         if (possibleFolder is not { } selectedFolder) return;
-        await fileBrowser.AddRootFolder(selectedFolder);
+        await workspaceManager.AddWorkspace(selectedFolder);
     }
 
-    public override bool HoverEnter(object? payload, Point location, object? receptacleTag)
+    public bool HoverEnter(object? payload, Point location, object? receptacleTag)
     {
         if (payload is not FileNavigatorItemViewModel draggedItem) return false;
         if (receptacleTag is not TreeViewDropAcceptor.TreeViewItemReceptacleInfo
@@ -85,7 +94,9 @@ public partial class FileNavigatorViewModel(
         return true;
     }
 
-    public override bool Drop(object? payload, Point location, object? receptacleTag)
+    public bool HoverLeave(object? payload, Point location, object? receptacleTag) => false;
+
+    public bool Drop(object? payload, Point location, object? receptacleTag)
     {
         if (_currentHoverMove is not var (targetItem, targetIndex) ||
             targetItem.CoreItem is not IFileSystemFolder targetFolder) return false;
