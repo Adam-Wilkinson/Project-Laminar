@@ -54,6 +54,7 @@
     <Project Path="tests/Application/Laminar.Implementation.UnitTests/Laminar.Implementation.UnitTests.csproj" />
   </Folder>
   <Folder Name="/tests/PluginFramework/">
+    <Project Path="tests/PluginFramework/Laminar.PluginFramework.Core.UnitTests/Laminar.PluginFramework.Core.UnitTests.csproj" />
     <Project Path="tests/PluginFramework/Laminar.PluginFramework.Json.UnitTests/Laminar.PluginFramework.Json.UnitTests.csproj" />
     <Project Path="tests/PluginFramework/Laminar.PluginFramework.UnitTests/Laminar.PluginFramework.UnitTests.csproj" />
   </Folder>

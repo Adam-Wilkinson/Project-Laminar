@@ -4,25 +4,33 @@ using Laminar.PluginFramework.UserInterface.UserInterfaceDefinitions;
 
 namespace Laminar.PluginFramework.UserInterface;
 
-public sealed class InterfaceData<TInterfaceDefinition, TValue>(TValue value)
+public sealed class InterfaceData<TInterfaceDefinition, TValue>
     : IInterfaceData<TInterfaceDefinition, TValue>, IPersistenceOverrideInterfaceData<TValue>
     where TInterfaceDefinition : IUserInterfaceDefinition, new()
     where TValue : notnull
 {
-    private TValue _value = value;
-
-    public TValue Value
+    private bool _initializationComplete;
+    private TValue _value = default!;
+    
+    public required TValue Value
     {
         get => _value;
         set
         {
+            if (!_initializationComplete)
+            {
+                _value = value;
+                _initializationComplete = true;
+                return;
+            }
+            
             if (!IsUserEditable) throw new InvalidOperationException("This value is not user editable");
             if (!SetField(ref _value, value)) return;
             OnPropertyChanged(nameof(IPersistenceOverrideInterfaceData<>.PersistentValue));
         }
     }
 
-    public bool IsUserEditable { get; init; } = false;
+    public bool IsUserEditable { get; init; }
 
     public TInterfaceDefinition Definition
     {

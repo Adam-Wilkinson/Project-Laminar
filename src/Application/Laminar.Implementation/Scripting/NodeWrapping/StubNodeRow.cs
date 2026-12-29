@@ -13,9 +13,10 @@ public class StubNodeRow : INodeRow
     private readonly StubInputConnector _inputConnector = new();
     private readonly StubOutputConnector _outputConnector = new();
     
-    private static readonly InterfaceData<DefaultViewer, string> BlankInterfaceData = new("")
+    private static readonly InterfaceData<DefaultViewer, string> BlankInterfaceData = new()
     {
         Name = "",
+        Value = ""
     };
     
     public IEnumerator<INodeComponent> GetEnumerator()
@@ -27,9 +28,9 @@ public class StubNodeRow : INodeRow
 
     public Opacity Opacity { get; } = new();
 
-    public IInputConnector? InputConnector => _inputConnector;
+    public IInputConnector InputConnector => _inputConnector;
 
-    public IOutputConnector? OutputConnector => _outputConnector;
+    public IOutputConnector OutputConnector => _outputConnector;
 
     public IInterfaceData CentralDisplay => BlankInterfaceData;
     
