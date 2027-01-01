@@ -9,7 +9,6 @@ using Laminar.Contracts.Base.ActionSystem;
 using Laminar.Contracts.Storage.FileExplorer;
 using Laminar.Contracts.Workspaces;
 using Laminar.Domain.Observables.Collections;
-using Laminar.Implementation.Storage.FileExplorer;
 
 namespace Laminar.Avalonia.ViewModels;
 
@@ -25,7 +24,9 @@ public partial class FileNavigatorItemViewModel(
     
     private readonly Lock _stateLock = new();
 
-    public TreeViewInitializationState InitializationState { get; private set; } = TreeViewInitializationState.Uninitialized;
+    private string _name = itemType.DefaultItemName;
+
+    public FileNavigatorItemInitializationState InitializationState { get; private set; } = FileNavigatorItemInitializationState.Uninitialized;
 
     public FileNavigatorItemViewModel? Parent { get; private set; }
     
@@ -43,7 +44,7 @@ public partial class FileNavigatorItemViewModel(
     
     public FileSystemItemType Type => itemType;
     
-    [ObservableProperty] 
+    [ObservableProperty]
     public partial bool NameBeingSet { get; set; } = true;
 
     [ObservableProperty]
@@ -83,24 +84,17 @@ public partial class FileNavigatorItemViewModel(
 
     public string Name
     {
-        get;
+        get => _name;
         set
         {
-            if (value == field) return;
-            field = value;
-            OnPropertyChanged();
-            if (CoreItem is null)
-            {
-                Dispatcher.UIThread.InvokeAsync(async () => await InitializeFromName(Name));
-                return;
-            }
+            if (!SetName(value)) return;
 
-            if (value != CoreItem.UserFriendlyName)
+            if (CoreItem is not null && _name != CoreItem.UserFriendlyName)
             {
                 Dispatcher.UIThread.InvokeAsync(async () => await fileBrowser.Rename(CoreItem, Name));
             }
         }
-    } = itemType.DefaultItemName;
+    }
 
     public IFileSystemItem? CoreItem
     {
@@ -112,7 +106,8 @@ public partial class FileNavigatorItemViewModel(
 
             field = value;
             if (field is null) throw new ArgumentNullException();
-
+            InitializationState = FileNavigatorItemInitializationState.HasCoreItem;
+            
             NameBeingSet = false;
             Name = field.UserFriendlyName;
             if (GetOpenFileService() is { } ofs && field is IFileSystemFile fileCoreItem)
@@ -175,15 +170,16 @@ public partial class FileNavigatorItemViewModel(
         }
     }
 
-    private async Task InitializeFromName(string name)
+    private async Task InitializeFromName()
     {
         if (Parent?.CoreItem is not IFileSystemFolder parentFolder
             || Parent.Children?.IndexOf(this) is not { } indexInParent)
         {
             throw new InvalidOperationException();
         }
-        
-        var actionResult = await fileBrowser.Add(name, parentFolder, indexInParent, Type);
+
+        SetName(_name);
+        var actionResult = await fileBrowser.Add(_name, parentFolder, indexInParent, Type);
         if (actionResult is not UserActionValueResult<IFileSystemItem> successfulAction)
             throw new InvalidOperationException();
         
@@ -195,15 +191,15 @@ public partial class FileNavigatorItemViewModel(
         IFileSystemFolder folder;
         lock (_stateLock)
         {
-            if (InitializationState is not TreeViewInitializationState.Uninitialized) return;
+            if (InitializationState >= FileNavigatorItemInitializationState.ChildrenLoading) return;
             if (CoreItem is not IFileSystemFolder coreFolder)
             {
-                InitializationState = TreeViewInitializationState.ChildrenContentsLoaded;
+                InitializationState = FileNavigatorItemInitializationState.ChildrenContentsLoaded;
                 return;
             }
 
             folder = coreFolder;
-            InitializationState = TreeViewInitializationState.ChildrenLoading;
+            InitializationState = FileNavigatorItemInitializationState.ChildrenLoading;
         }
 
         var mapped = (await folder.GetOrLoadContentsAsync()).ObservableMap(x =>
@@ -214,13 +210,13 @@ public partial class FileNavigatorItemViewModel(
         });
 
         var children = new SourcedObservableList<FileNavigatorItemViewModel>(mapped, NamesEqual);
-        RegisterSubscription(children.SubscribeForEach(child => child.Parent = this));
         
         await Dispatcher.UIThread.InvokeAsync(() => Children = children, DispatcherPriority.ContextIdle);
+        RegisterSubscription(children.SubscribeForEach(OnChildAdded));
 
         lock (_stateLock)
         {
-            InitializationState = TreeViewInitializationState.ChildrenContentsUnloaded;
+            InitializationState = FileNavigatorItemInitializationState.ChildrenContentsUnloaded;
         }
     }
     
@@ -230,12 +226,12 @@ public partial class FileNavigatorItemViewModel(
         {
             if (Children is null)
             {
-                InitializationState = TreeViewInitializationState.ChildrenContentsLoaded;
+                InitializationState = FileNavigatorItemInitializationState.ChildrenContentsLoaded;
                 return;
             }
 
-            if (InitializationState != TreeViewInitializationState.ChildrenContentsUnloaded) return;
-            InitializationState = TreeViewInitializationState.ChildrenContentsLoading;
+            if (InitializationState != FileNavigatorItemInitializationState.ChildrenContentsUnloaded) return;
+            InitializationState = FileNavigatorItemInitializationState.ChildrenContentsLoading;
         }
         
         foreach (var child in Children)
@@ -245,7 +241,7 @@ public partial class FileNavigatorItemViewModel(
 
         lock (_stateLock)
         {
-            InitializationState = TreeViewInitializationState.ChildrenContentsLoaded;
+            InitializationState = FileNavigatorItemInitializationState.ChildrenContentsLoaded;
         }
     }
 
@@ -253,8 +249,28 @@ public partial class FileNavigatorItemViewModel(
     {
         lock (_stateLock)
         {
-            InitializationState = TreeViewInitializationState.Uninitialized;
+            InitializationState = CoreItem is null
+                ? FileNavigatorItemInitializationState.Uninitialized
+                : FileNavigatorItemInitializationState.HasCoreItem;
         }
+    }
+
+    private void OnChildAdded(FileNavigatorItemViewModel child)
+    {
+        if (Children is null) return;
+        child.Parent = this;
+        if (!child.HasCoreItem)
+        {
+            child.SetName(CreateUniqueChildName(child.Type.DefaultItemName));
+        }
+    }
+
+    private bool SetName(string name)
+    {
+        if (name == _name) return false;
+        _name = name;
+        OnPropertyChanged(nameof(Name));
+        return true;
     }
     
     private void EnsureChildrenLoaded()
@@ -277,9 +293,10 @@ public partial class FileNavigatorItemViewModel(
 
     private void OnCoreItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (CoreItem is null) return;
         switch (e.PropertyName)
         {
-            case nameof(IFileSystemItem.Path) when CoreItem is not null:
+            case nameof(IFileSystemItem.UserFriendlyName):
                 Name = CoreItem.UserFriendlyName;
                 break;
             case nameof(IFileSystemFolder.IsExpanded):
@@ -309,6 +326,29 @@ public partial class FileNavigatorItemViewModel(
     private void OpenFilesChanged(object? sender, EventArgs _) 
         => IsOpen = CoreItem is IFileSystemFile coreFile && (GetOpenFileService()?.FileIsOpen(coreFile) ?? false);
 
+    partial void OnNameBeingSetChanged(bool value)
+    {
+        lock (_stateLock)
+        {
+            if (value || InitializationState != FileNavigatorItemInitializationState.Uninitialized) return;
+            InitializationState = FileNavigatorItemInitializationState.LoadingCoreItem;   
+        }
+        Dispatcher.UIThread.InvokeAsync(InitializeFromName);
+    }
+
+    private string CreateUniqueChildName(string name)
+    {
+        if (Children is null) return name;
+        var numberInBrackets = 0;
+        var uniqueName = name;
+        while (Children.Any(x => x.Name == uniqueName))
+        {
+            uniqueName = $"{name} ({++numberInBrackets})";
+        }
+
+        return uniqueName;
+    }
+
     private class NamesEqualComparer : IEqualityComparer<FileNavigatorItemViewModel>
     {
         public bool Equals(FileNavigatorItemViewModel? x, FileNavigatorItemViewModel? y) 
@@ -318,9 +358,11 @@ public partial class FileNavigatorItemViewModel(
     }
 }
 
-public enum TreeViewInitializationState
+public enum FileNavigatorItemInitializationState
 {
     Uninitialized,
+    LoadingCoreItem,
+    HasCoreItem,
     ChildrenLoading,
     ChildrenContentsUnloaded,
     ChildrenContentsLoading,

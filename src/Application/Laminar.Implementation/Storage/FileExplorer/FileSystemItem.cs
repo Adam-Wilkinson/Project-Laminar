@@ -101,6 +101,7 @@ internal abstract class FileSystemItem : IMutableFileSystemItem
         if (newNameWithExtension == Name.Value) return;
         Name.Value = newNameWithExtension;
         OnPropertyChanged(nameof(Path));
+        OnPropertyChanged(nameof(UserFriendlyName));
     }
 
     public void SetParentInternal(FileSystemGraph.MutationToken _, IFileSystemFolder newParent) => SetParent(newParent);

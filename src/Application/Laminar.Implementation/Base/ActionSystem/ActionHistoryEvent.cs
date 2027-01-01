@@ -58,7 +58,16 @@ internal sealed partial class ActionHistoryEvent
 
         if (rollingResult.Succeeded)
         {
-            var actionOutcome = await _nextAction.Execute(_context);
+            IUserActionExecutionOutcome actionOutcome;
+            try
+            {
+                actionOutcome = await _nextAction.Execute(_context);
+            }
+            catch (Exception ex)
+            {
+                actionOutcome = IUserActionExecutionOutcome.Error(ex);
+            }
+            
             switch (actionOutcome)
             {
                 case UserActionSuccess success:

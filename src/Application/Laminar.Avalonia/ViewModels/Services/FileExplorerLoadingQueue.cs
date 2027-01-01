@@ -34,12 +34,12 @@ public class FileExplorerLoadingQueue : IDisposable
             {
                 try
                 {
-                    if (request.ViewModel.InitializationState is TreeViewInitializationState.Uninitialized)
+                    if (request.ViewModel.InitializationState < FileNavigatorItemInitializationState.ChildrenLoading)
                     {
                         await request.ViewModel.EnsureChildrenLoadedAsync();
                     }
 
-                    if (request.ViewModel.InitializationState is TreeViewInitializationState.ChildrenContentsUnloaded)
+                    if (request.ViewModel.InitializationState is FileNavigatorItemInitializationState.ChildrenContentsUnloaded)
                     {
                         await request.ViewModel.LoadChildrenContentsAsync();
                     }

@@ -40,7 +40,7 @@ internal readonly struct RenameStorageItemAction(string newName, IFileSystemItem
         }
 
         var parentFolderContents = await parentFolder.GetOrLoadContentsAsync();
-        if (parentFolderContents.FirstOrDefault(NameEqualsItemName) is { } clashItem && !Equals(clashItem, item))
+        if (parentFolderContents.FirstOrDefault(ItemIsNamingClash) is { } clashItem)
         {
             switch (await context.DataRetrievers.GetData(_namingConflictRequest))
             {
@@ -49,7 +49,7 @@ internal readonly struct RenameStorageItemAction(string newName, IFileSystemItem
                 case DataRequestSucceeded<NamingConflictResolution> { Data: NamingConflictResolution.ReplaceItem }:
                     return await new CompoundAction(new MoveToRecyclingBinAction(clashItem), this).Execute(context);
                 case DataRequestUnresolved:
-                    return IUserActionExecutionOutcome.Error(new NameClashOnRenameException(newName));
+                    return IUserActionExecutionOutcome.Error(_namingConflictRequest.Exception);
                 case DataRequestCancelled:
                     item.Refresh();
                     return IUserActionExecutionOutcome.Ineffectual();
@@ -68,6 +68,7 @@ internal readonly struct RenameStorageItemAction(string newName, IFileSystemItem
         return IUserActionExecutionOutcome.Success(new RenameStorageItemAction(oldName, item));
     }
     
-    private bool NameEqualsItemName(IFileSystemItem comparisonItem)
-        => item.UserFriendlyName.Equals(comparisonItem.UserFriendlyName, FileSystemPath.RuntimeStringComparison);
+    private bool ItemIsNamingClash(IFileSystemItem comparisonItem)
+        => item.UserFriendlyName.Equals(comparisonItem.UserFriendlyName, FileSystemPath.RuntimeStringComparison)
+        && !item.Equals(comparisonItem);
 }

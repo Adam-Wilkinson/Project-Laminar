@@ -221,9 +221,7 @@ public class SourcedObservableList<T> : IObservableList<T> where T : notnull
             }
             else
             {
-                InsertRange(
-                    start,
-                    sourceList.Skip(start).Take(emitCount));
+                InsertRange(start, sourceList.Skip(start).Take(emitCount));
             }
         }
     }
